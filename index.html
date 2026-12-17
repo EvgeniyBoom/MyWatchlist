@@ -116,6 +116,11 @@ main{padding:14px max(16px,4vw) 90px}
 #reauth.on{display:flex}#reauth .btn{min-height:36px;padding:6px 12px;background:var(--acc);color:#fff}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.acts .btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 #t-demo:empty{display:none}
+.sl{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
+.sl button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 13px 6px 10px;display:inline-flex;gap:7px;align-items:center;cursor:pointer;min-height:38px;font-size:14px;color:var(--ink)}
+.sl button:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--sc)}
+.sl button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ckd{width:7px;height:7px;border-radius:50%;background:#e8a317}
 .ph img{position:absolute;inset:0}
 </style>
 </head>
@@ -226,11 +231,13 @@ function render(){
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
-function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+g.head.id}
+let selId=null;
+const pickRow=g=>(g.rows.find(r=>r.status==='Смотрю')||g.rows.find(r=>r.status!=='Просмотрено'&&r.status!=='В планах')||g.rows[0]);
+function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+pickRow(g).id}
 let listY=0;
 function goList(){location.hash='list';if(location.hash!=='#list')route();else setTimeout(()=>{if(document.body.classList.contains('pg')||document.body.classList.contains('st'))route()},50)}
 function route(){
-  const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.head.id==m[1]);pend={};editing=new Set();
+  const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();
   const st=location.hash==='#prefs';const was=document.body.classList.contains('pg')||document.body.classList.contains('st');if(!was&&(cur||st))listY=scrollY;
   document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);
   if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
@@ -248,7 +255,7 @@ function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
   const lab=r=>r.season?`${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`:(L.fmt[r.fmt]||r.fmt||'—');
   const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
-  const ids=new Set(g.rows.map(r=>r.id)),tr=tracks.filter(x=>ids.has(x.tid));
+  const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
   $('back').textContent=L.back;
   const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
@@ -265,14 +272,12 @@ function drawPage(){
   $('pbody').innerHTML=`<div class="hero"><div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img alt="" src="${esc(h.poster)}" onerror="this.remove()">`:''}</div>
     <div><h2>${esc(nameOf(h))}</h2><ul class="names">
       ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}</ul>
-      <p class="note" style="margin:0 0 10px">${esc([L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),h.year].filter(Boolean).join(' · '))}</p>
-      ${n>1?`<div class="sum"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(L.st[st]||st)}</span>
-      ${avg?`<span class="big">★ ${avg}<small>${L.avg}</small></span>`:''}</div>`:blk(g.rows[0],true)}
-      ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
-      ${g.rows.filter(isCheck).map(r=>`<div class="warnbox">${esc(r.note)}<br><button class="btn" data-ok="${r.id}">${L.ok}</button></div>`).join('')}
+      <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
+      ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}</div>`:''}
+      ${blk(sel,true)}
+      ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-ok="${sel.id}">${L.ok}</button></div>`:''}
     </div></div>
-    <div class="sec">${n>1?`<h3>${L.seasonsH}</h3><div class="seasons">${g.rows.map(r=>blk(r,false)).join('')}</div>`:''}
-    <h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
+    <div class="sec"><h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
       <span class="nm">${esc(x.title||x.artist||'')}${x.title&&x.artist?`<small>${esc(x.artist)}</small>`:''}</span>
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
@@ -458,6 +463,7 @@ $('pbody').addEventListener('click',e=>{
   const sv=e.target.closest('[data-save]');if(sv){const id=sv.dataset.save,d=pend[id];if(!d)return;delete pend[id];editing.delete(+id);change(id,d);return}
   const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);drawPage();return}
   const o=e.target.closest('[data-ok]');if(o)change(o.dataset.ok,{note:''});
+  const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();history.replaceState(null,'','#t-'+selId);drawPage()}
 });
 $('back').onclick=goList;
 addEventListener('hashchange',route);
