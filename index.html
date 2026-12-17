@@ -106,7 +106,8 @@ main{padding:14px max(16px,4vw) 90px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px}.c h3{font-size:14px}header{position:static}}
 #gate{display:none}body.gate #gate{display:grid}body.gate #listv,body.gate #add,body.gate #page,body.gate #prefs{display:none!important}
-#gate{min-height:100vh;place-items:center;padding:24px}
+#gate{min-height:100vh;}.glang{display:flex;justify-content:flex-end;margin:-12px -8px 0}.glang .seg button{min-height:32px;padding:4px 10px;font-size:13px}
+#gate{place-items:center;padding:24px}
 .gbox{max-width:440px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 24px;display:grid;gap:12px;text-align:center}
 .gbox h1{font-size:30px;margin:0 0 6px}.gbox h2{font:600 18px Unbounded,Rubik,sans-serif;margin:0}.gbox p{margin:0;color:var(--mute)}.gbox .small{font-size:13px}
 .big1{font-weight:600;padding:12px 18px;display:block;cursor:pointer}
@@ -171,7 +172,7 @@ const SC={'Смотрю':'#2f7de1','Просмотрено':'#22a06b','В пла
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('wl.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wl.'+k,JSON.stringify(v))}catch(e){}}};
-let lang=store.get('ui','uk'),names=store.get('names',null)||({uk:'ua',ru:'ru',en:'orig'})[lang];
+let lang=store.get('ui','en'),names=store.get('names',null)||({uk:'ua',ru:'ru',en:'orig'})[lang];
 let tracks=[],pend={},editing=new Set();let tab=store.get('tab','Смотрю'),rows=[],groups=[],cur=null;
 const t=()=>T[lang];
 const isCheck=r=>/^проверить/.test(r.note);
@@ -395,9 +396,10 @@ async function doImport(){
 }
 
 /* ---------- gate screens ---------- */
+let gs=null,gx=null;
 function gate(state,extra){
-  const L=t();document.body.classList.toggle('gate',!!state);if(!state)return;
-  const box=c=>$('gate').innerHTML=`<div class="gbox"><h1>${L.title}</h1>${c}</div>`;
+  gs=state;gx=extra;const L=t();document.body.classList.toggle('gate',!!state);if(!state)return;
+  const box=c=>$('gate').innerHTML=`<div class="gbox"><div class="glang"><div class="seg">${[['en','EN'],['uk','UA'],['ru','RU']].map(([k,l])=>`<button data-l="${k}" class="${k===lang?'on':''}">${l}</button>`).join('')}</div></div><h1>${L.title}</h1>${c}</div>`;
   if(state==='signin')box(`<p>${L.gText}</p><button class="btn p big1" id="g-in">${L.signin}</button><p class="small">${L.gPriv}</p>`);
   if(state==='loading')box(`<p>${L.loading}</p>`);
   if(state==='nosheet')box(`<h2>${L.noSheet}</h2><p>${L.noSheetT}</p><label class="btn p big1">${L.fromFile}<input type="file" id="g-file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="g-empty">${L.emptySheet}</button><button class="lnk" id="g-out">${L.signout}</button>`);
@@ -417,6 +419,7 @@ async function start(){
 function signOut(){try{if(tok&&window.google)google.accounts.oauth2.revoke(tok.v,()=>{})}catch(e){}
   tok=null;sid=null;rows=[];groups=[];tracks=[];store.set('tok',null);store.set('sid',null);store.set('signed',0);location.hash='list';gate('signin')}
 $('gate').addEventListener('click',async e=>{
+  const lb=e.target.closest('[data-l]');if(lb){lang=lb.dataset.l;store.set('ui',lang);if(!store.get('names',null))names=({uk:'ua',ru:'ru',en:'orig'})[lang];renderChrome();gate(gs,gx);return}
   const id=e.target.id;
   if(id==='g-in'){try{await signIn();start()}catch(err){toast(t().authFail,3000)}}
   if(id==='g-empty'){imp=null;gate('loading');try{await doImport();start()}catch(err){gate('error',err.message)}}
