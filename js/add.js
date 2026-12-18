@@ -44,6 +44,21 @@ async function runSearch(){
       // Hikka ranks better for UA/EN/romaji queries: follow its order, then the rest of Shikimori
       const rank = new Map((hk.list||[]).map((a, i) => [a.mal_id, i]));
       res = res.map((x, i) => [x, rank.has(x.id) ? rank.get(x.id) : 100 + i]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
+      // Hikka does not understand Russian: for a Cyrillic query, find the Japanese title on TMDB and ask Hikka with it
+      if (PROXY && /[а-яё]/i.test(q)) {
+        const tm = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=ru-RU&include_adult=false`).catch(() => ({}));
+        const ja = (tm.results||[]).filter(x => (x.genre_ids||[]).includes(16) && x.original_language === 'ja').slice(0, 2);
+        const extra = [];
+        for (const x of ja) {
+          const h = await jget(`${PROXY}/hikka/search?q=${enc(x.original_name || x.original_title || '')}`).catch(() => ({}));
+          (h.list||[]).slice(0, 3).forEach(a => {
+            if (!a.mal_id || res.some(r => r.id === a.mal_id) || extra.some(r => r.id === a.mal_id)) return;
+            extra.push({src:'hikka', id:a.mal_id, ext:'mal:'+a.mal_id, ru:extra.length ? '' : (x.name || x.title || ''), ua:a.title_ua||'', orig:a.title_ja||a.title_en||'',
+              title:a.title_ua||a.title_en||a.title_ja||'', kind:a.media_type, fmt:KIND[a.media_type]||'', year:String(a.year||''), eps:a.episodes_total||a.episodes_released||0, img:a.image||''});
+          });
+        }
+        res = [...extra, ...res];
+      }
     } else {
       if (!PROXY) throw new Error('noproxy');
       const d = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
@@ -67,7 +82,7 @@ function inList(x){ return rows.filter(r => (r.ext && r.ext === x.ext) || (x.ori
 async function pickResult(i){
   const x = adds.res[i]; if (!x) return; adds.delArm = false;
   const p = {ua:'', ru:x.ru, orig:x.orig, ext:x.ext, img:x.img, fmt:x.fmt, season:'', part:'', status:'В планах', rating:'', link:adds.link, loading:true, src:x.src};
-  p.ua = x.ua || '';
+  p.ua = x.ua || ''; if (x.src === 'hikka' && x.ru) p.ru = x.ru;
   p.cat = x.src!=='tmdb' ? 'Аниме' : x.anim ? (x.olang==='ja' ? 'Аниме' : 'Мультфильмы') : x.mt==='movie' ? 'Фильмы' : 'Сериалы';
   adds.pick = p; drawAdd(); scrollTo(0,0);
   try {
@@ -127,7 +142,7 @@ function drawAdd(keepFocus){
       A.q.trim().length < 2 ? `<p class="note">${L.addHint}</p>` :
       (A.res.length ? A.res.map((x,i) => { const d = inList(x).length;
         return `<button class="ar" data-pick="${i}"><span class="ai">${x.img ? `<img alt="" loading="lazy" src="${esc(x.img)}" onerror="this.remove()">` : ''}</span>
-          <span class="at"><b>${esc(x.src==='shiki' ? (names==='orig' ? x.orig : x.ru || x.orig) : x.src==='hikka' ? (names==='orig' ? x.orig : x.ua || x.orig) : (x.title || x.orig))}</b>
+          <span class="at"><b>${esc(x.src==='shiki' ? (names==='orig' ? x.orig : x.ru || x.orig) : x.src==='hikka' ? (names==='orig' ? x.orig : names==='ru' ? x.ru || x.ua || x.orig : x.ua || x.ru || x.orig) : (x.title || x.orig))}</b>
           <small>${esc([x.src==='shiki' ? (names==='orig' ? x.ru : x.orig) : x.orig !== x.title ? x.orig : '', x.src==='hikka' ? 'Hikka' : '', L.fmt[x.fmt]||x.fmt, x.year, x.eps ? x.eps + ' ' + L.eps : ''].filter(Boolean).join(' · '))}</small></span>
           ${d ? `<span class="dupb">${L.inList}</span>` : ''}</button>`; }).join('') : `<p class="note">${L.nothing}</p>`) +
       (fx ? '' : `<button class="lnk" id="amanual">${L.manual}</button>`);
