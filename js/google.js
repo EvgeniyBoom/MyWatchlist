@@ -77,6 +77,21 @@ async function loadAll(){
 }
 async function addColumn(k){const i=Math.max(...Object.values(cols))+1;await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(i)}1`)}?valueInputOption=RAW`,{method:'PUT',body:JSON.stringify({values:[[LIST_H[LIST_K.indexOf(k)]]]})});cols[k]=i}
 let saveQ=Promise.resolve(),loadedAt=0;
+function removeRow(id){
+  const gk=cur&&cur.k;
+  saveQ=saveQ.then(async()=>{
+    let r=rows.find(x=>x.id==id);if(!r)return;
+    const a=await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(cols.id)}${r._row}`)}?valueRenderOption=UNFORMATTED_VALUE`);
+    if(String(a.values?.[0]?.[0]??'')!==String(id)){await loadAll();r=rows.find(x=>x.id==id);if(!r)throw new Error('row')}
+    const meta=await api(`${SH}/${sid}?fields=sheets.properties(sheetId,title)`);
+    const sh=(meta.sheets||[]).find(s=>s.properties.title==='Список');if(!sh)throw new Error('sheet');
+    await api(`${SH}/${sid}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{deleteDimension:{range:{sheetId:sh.properties.sheetId,dimension:'ROWS',startIndex:r._row-1,endIndex:r._row}}}]})});
+    await loadAll();editing=new Set();pend={};
+    const g=gk&&groups.find(x=>x.k===gk);
+    renderTabs();if(g){location.hash='t-'+g.rows[0].id;cur=g;selId=g.rows[0].id;drawPage()}else goList();
+    toast(t().deleted);
+  }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});
+}
 function saveRow(id){
   saveQ=saveQ.then(async()=>{
     let r=rows.find(x=>x.id==id);if(!r)return;

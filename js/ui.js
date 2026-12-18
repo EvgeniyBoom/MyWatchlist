@@ -49,7 +49,7 @@ function render(){
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
-let selId=null;
+let selId=null,delArm=null;
 const pickRow=g=>(g.rows.find(r=>r.status==='Смотрю')||g.rows.find(r=>r.status!=='Просмотрено'&&r.status!=='В планах')||g.rows[0]);
 function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+pickRow(g).id}
 let listY=0;
@@ -87,7 +87,7 @@ function drawPage(){
       <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
       ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
       <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
-      <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button></div>`
+      <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button><button class="btn del ${delArm==r.id?'arm':''}" data-del="${r.id}">${delArm==r.id?L.delSure:L.del}</button></div>`
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};

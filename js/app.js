@@ -63,7 +63,8 @@ $('pbody').addEventListener('click',e=>{
   const s=e.target.closest('[data-st]');if(s){setP(s.dataset.st,'status',s.dataset.v);return}
   const ed=e.target.closest('[data-ed]');if(ed){editing.add(+ed.dataset.ed);drawPage();return}
   const sv=e.target.closest('[data-save]');if(sv){const id=sv.dataset.save,d=pend[id];if(!d)return;delete pend[id];editing.delete(+id);change(id,d);return}
-  const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);drawPage();return}
+  const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);delArm=null;drawPage();return}
+  const dl=e.target.closest('[data-del]');if(dl){const id=+dl.dataset.del;if(delArm!==id){delArm=id;drawPage();return}delArm=null;removeRow(id);return}
   const o=e.target.closest('[data-ok]');if(o)change(o.dataset.ok,{note:''});
   const at=e.target.closest('[data-addto]');if(at){openAdd(at.dataset.addto);return}
   const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();history.replaceState(null,'','#t-'+selId);drawPage()}
