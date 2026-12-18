@@ -187,3 +187,4 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .mv{margin-top:12px}.mv summary{cursor:pointer;font-weight:500;color:var(--acc2);font-size:14px}.mv .fld{margin:10px 0}.mv input,.mv select{min-height:40px}
 .mv select{width:100%;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .acts .btn.p{color:var(--bg)}
+.sl button{max-width:min(280px,100%)}.sl button span.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

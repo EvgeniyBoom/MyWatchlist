@@ -158,7 +158,7 @@ function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
   const meta=store.get('meta',{}),hm=meta[shikiId(h)];
   const lab=r=>{if(r.season)return `${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`;const m=meta[shikiId(r)],sn=m&&shortName(m.n,hm?hm.n:h.ru);
-    return sn&&sn.length<=36&&shikiId(r)!==shikiId(h)?sn:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'')};
+    return sn&&shikiId(r)!==shikiId(h)?sn:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'')};
   const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
   const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
@@ -194,7 +194,7 @@ function drawPage(){
       <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt,relDate(sel.date)?L.released+': '+relDate(sel.date):''].filter(Boolean).join(' · '))}</p>
       ${(sel.genres||h.genres)?`<div class="gnr">${String(sel.genres||h.genres).split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(genreName(x))}</span>`).join('')}</div>`:''}
       ${own?`<p class="own"><b>${esc(own)}</b></p>`:''}
-      ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}<button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`:`<div class="sl"><button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`}
+      ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" title="${esc(lab(r))}" style="--sc:${SC[r.status]||'#999'}"><span class="lb">${esc(lab(r))}</span>${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}<button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`:`<div class="sl"><button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`}
       ${blk(sel,true)}
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-find="${sel.id}">${L.find}</button> <button class="btn" data-ned="1">${L.fixMan}</button></div>`:''}
     </div>
