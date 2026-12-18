@@ -1,6 +1,6 @@
 // MyWatchlist: search and add new titles (Shikimori, Hikka and TMDB via the proxy)
 'use strict';
-const PROXY = ''; // Cloudflare Worker address, e.g. https://watchlist-proxy.NAME.workers.dev
+const PROXY = 'https://watchlist-proxy.shatalov-evhenii.workers.dev'; // Cloudflare Worker address, e.g. https://watchlist-proxy.NAME.workers.dev
 const SHIKI = 'https://shikimori.io';
 const KIND = {tv:'Сериал',movie:'Фильм',ova:'OVA',ona:'ONA',special:'Спешл',tv_special:'Спешл',music:'Клип',pv:'Клип',cm:'Клип'};
 const FORMATS = ['Сериал','Фильм','OVA','ONA','Спешл'], CATS = ['Аниме','Фильмы','Сериалы','Мультфильмы'];
