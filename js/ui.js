@@ -118,6 +118,8 @@ function render(){
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
 let selId=null,delArm=null,nameEd=false,pp=null;
+/* a key that puts an entry into a title of its own */
+const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'solo:'+r.id;
 /* poster choices for one entry: Shikimori, Hikka, TMDB */
 async function posterChoices(r){
   const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.img||r.poster||'').replace('/system/animes/preview/','/system/animes/original/'));
@@ -162,12 +164,20 @@ function drawPage(){
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
   $('back').innerHTML=BK+esc(L.back);
   const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
-      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):''].filter(Boolean).join(', ');
+      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):'',
+        'season' in pd||'part' in pd?`${L.season} ${pd.season??r.season}${(pd.part??r.part)?', '+L.part+' '+(pd.part??r.part):''}`:'','fmt' in pd?L.fmt[pd.fmt]||pd.fmt:'',
+        'fr' in pd?(pd.fr===SOLO(r)?L.mvSolo:L.mvTo+' «'+nameOf((groups.find(x=>x.k===pd.fr)||{}).head||{})+'»'):''].filter(Boolean).join(', ');
       const ed=editing.has(r.id);
       return `<div class="s ${solo?'solo':''} ${ed?'ed':''}">
       <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
       ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
       <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
+      <details class="mv" ${['season','part','fmt','fr'].some(k=>k in pd)?'open':''}><summary>${L.mvH}</summary><div class="frow">
+        <div class="fld"><label>${L.season}</label><input data-ef="season" data-id="${r.id}" inputmode="numeric" value="${esc(pd.season??r.season)}"></div>
+        <div class="fld"><label>${L.partL}</label><input data-ef="part" data-id="${r.id}" inputmode="numeric" value="${esc(pd.part??r.part)}"></div>
+        <div class="fld"><label>${L.fmtL}</label><select data-ef="fmt" data-id="${r.id}">${FORMATS.concat(FORMATS.includes(r.fmt)||!r.fmt?[]:[r.fmt]).map(f=>`<option value="${f}" ${f===(pd.fmt??r.fmt)?'selected':''}>${L.fmt[f]||f}</option>`).join('')}</select></div></div>
+        <div class="fld"><label>${L.mvTitle}</label><input data-ef="fr" data-id="${r.id}" list="mv-list" placeholder="${esc(nameOf(cur.head))}" autocomplete="off">
+        <datalist id="mv-list"><option value="${esc(L.mvSoloOpt)}">${groups.filter(x=>x!==cur).map(x=>`<option value="${esc(nameOf(x.head))}">`).join('')}</datalist><p>${L.mvHint}</p></div></details>
       <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button><button class="btn del ${delArm==r.id?'arm':''}" data-del="${r.id}">${delArm==r.id?L.delSure:L.del}</button></div>`
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}

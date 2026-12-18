@@ -96,8 +96,9 @@ function saveRow(id){
   saveQ=saveQ.then(async()=>{
     let r=rows.find(x=>x.id==id);if(!r)return;
     const a=await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(cols.id)}${r._row}`)}?valueRenderOption=UNFORMATTED_VALUE`);
-    if(String(a.values?.[0]?.[0]??'')!==String(id)){const keep={status:r.status,rating:r.rating,note:r.note,t:r.t};await loadAll();r=rows.find(x=>x.id==id);if(!r)throw new Error('row');Object.assign(r,keep)}
-    const val={status:r.status,rating:r.rating||'',changed:fmtDt(r.t),note:r.note};
+    if(String(a.values?.[0]?.[0]??'')!==String(id)){const keep={status:r.status,rating:r.rating,note:r.note,t:r.t,season:r.season,part:r.part,fmt:r.fmt,fr:r.fr};await loadAll();r=rows.find(x=>x.id==id);if(!r)throw new Error('row');Object.assign(r,keep)}
+    if(r.fr&&!('fr' in cols))await addColumn('fr');
+    const val={status:r.status,rating:r.rating||'',changed:fmtDt(r.t),note:r.note,season:r.season,part:r.part,fmt:r.fmt,fr:r.fr||''};
     const data=Object.keys(val).filter(k=>k in cols).map(k=>({range:`'Список'!${colL(cols[k])}${r._row}`,values:[[val[k]]]}));
     await api(`${SH}/${sid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
     toast(t().saved);
@@ -128,7 +129,7 @@ function fixTitle(g,nm,one){
 }
 function change(id,patch){
   const r=rows.find(x=>x.id==id);Object.assign(r,patch,{t:Date.now()});
-  if(cur)drawPage();renderTabs();render();saveRow(id);
+  build();if(cur){cur=groups.find(g=>g.rows.some(x=>x.id==id))||null;if(cur)drawPage();else goList()}renderTabs();render();saveRow(id);
 }
 async function refresh(){try{await loadAll();renderTabs();if(cur){cur=groups.find(g=>g.k===cur.k)||null;if(cur&&!editing.size)drawPage()}else if(!document.body.classList.contains('st'))render()}catch(e){console.error(e)}}
 

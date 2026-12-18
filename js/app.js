@@ -78,6 +78,12 @@ $('pbody').addEventListener('click',e=>{
   if(pu){const id=selId;pp=null;writeRows([{id,patch:{img:pu.dataset.ppu}}],true).then(()=>{cur=groups.find(x=>x.rows.some(r=>r.id==id))||null;if(cur&&selId===id)drawPage()});return}
   const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();nameEd=false;pp=null;history.replaceState(null,'','#t-'+selId);drawPage()}
 });
+$('pbody').addEventListener('change',e=>{
+  const f=e.target.closest('[data-ef]');if(!f)return;const id=+f.dataset.id,k=f.dataset.ef,row=rows.find(x=>x.id==id);let v=f.value.trim();
+  if(k==='season'||k==='part'){if(v!==''&&!/^\d+$/.test(v)){toast(t().badSeason,3000);return}v=v===''?'':+v}
+  if(k==='fr'){if(!v)return;if(v===t().mvSoloOpt)v=SOLO(row);else{const g=groups.find(x=>x!==cur&&nameOf(x.head)===v);if(!g){toast(t().mvNone,3000);return}v=g.k}}
+  const d={...(pend[id]||{})};if(String(row[k]??'')===String(v))delete d[k];else d[k]=v;if(Object.keys(d).length)pend[id]=d;else delete pend[id];drawPage();
+});
 $('back').onclick=goList;
 addEventListener('hashchange',route);
 renderChrome();

@@ -204,8 +204,40 @@ async function runData(run){
     prog(); await sleep(/^shiki:/.test(r.ext) ? 750 : 250);
   }
   lk.state = 'saving'; drawLink();
-  try { if (upd.length) await batchWrite(upd); lk.state = 'done'; drawLink(); toast(t().saved); }
+  try { if (upd.length) await batchWrite(upd); runMerge(run); }
   catch (e) { console.error(e); lk.state = 'error'; drawLink(); }
+}
+
+/* ---------- step 4: films / OVA / other seasons that sit in a title of their own join their franchise ---------- */
+async function runMerge(run){
+  if (run !== lkRun) return;
+  const list = groups.filter(g => frId(g)), meta = store.get('meta', {}), slug = {};
+  Object.assign(lk, {step:4, state:'run', done:0, total:list.length, merges:[]}); drawLink();
+  for (const g of list) {
+    if (run !== lkRun) return;
+    const id = frId(g);
+    if (meta[id] && meta[id].f !== undefined) slug[g.k] = meta[id].f;
+    else { try { const a = await shikiGet(`animes/${id}`); slug[g.k] = a.franchise || ''; meta[id] = {...(meta[id] || {}), f:slug[g.k]}; store.set('meta', meta); } catch (e) {} await sleep(750); }
+    prog();
+  }
+  const by = {};
+  list.forEach(g => { const f = slug[g.k]; if (f) (by[f] = by[f] || []).push(g); });
+  const tvOf = g => g.rows.some(r => r.fmt === 'Сериал' || r.season);
+  const dOf = g => Math.min(...g.rows.map(r => Date.parse(r.date) || 9e15));
+  Object.values(by).filter(a => a.length > 1).forEach(a => {
+    const main = [...a].sort((x, y) => (tvOf(y) - tvOf(x)) || (y.rows.length - x.rows.length) || (dOf(x) - dOf(y)))[0];
+    lk.merges.push({k:main.k, kids:a.filter(g => g !== main).map(g => ({k:g.k, on:true}))});
+  });
+  if (lk.merges.length) { lk.state = 'review'; drawLink(); } else { lk.state = 'done'; drawLink(); }
+}
+async function saveMerge(){
+  lk.state = 'saving'; drawLink();
+  try {
+    const list = [];
+    lk.merges.forEach(m => m.kids.filter(c => c.on).forEach(c => { const g = groups.find(x => x.k === c.k); if (g) g.rows.forEach(r => list.push({id:r.id, patch:{fr:m.k}})); }));
+    if (list.length) await batchWrite(list);
+    lk.got = (lk.got || 0) + list.length; lk.state = 'done'; drawLink(); toast(t().saved);
+  } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
 }
 
 /* ---------- screen ---------- */
@@ -216,8 +248,8 @@ function drawLink(){
   if (lk.state === 'intro') {
     const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
-      <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
-      ${a + c + d ? `<button class="btn p" id="lgo">${L.lkStart}</button>` : `<p>${L.lkNone}</p>`}</div>`;
+      <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${i === 3 ? L.lkAll : L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
+      <button class="btn p" id="lgo">${L.lkStart}</button></div>`;
     return;
   }
   if (lk.state === 'run') {
@@ -240,6 +272,13 @@ function drawLink(){
     b.innerHTML = `<div class="set">${head}${parts(lk.ids, item)}${foot}</div>`;
     return;
   }
+  if (lk.step === 4) {
+    const nm = k => { const g = groups.find(x => x.k === k); return g ? `${nameOf(g.head)} <small>${esc([L.fmt[g.head.fmt] || g.head.fmt, yearOf(g.head.date)].filter(Boolean).join(' · '))}</small>` : k; };
+    b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkMergeLead}</p>${lk.merges.map((m, i) => `<div class="lki"><h3>${nm(m.k)}</h3>
+      ${m.kids.map((c, j) => `<label class="lkr lkc"><input type="checkbox" data-mi="${i}" data-mj="${j}" ${c.on ? 'checked' : ''}> <span>+ ${nm(c.k)}</span></label>`).join('')}</div>`).join('')}
+      <div class="cfm"><span>${L.lkMergeHint}</span><button class="btn p" id="lsave">${L.save}</button><a class="btn" href="#list">${L.cancel}</a></div></div>`;
+    return;
+  }
   const item = (it, idx) => {
     const g = groups.find(x => x.k === it.k); if (!g) return '';
     const rs = [...g.rows].sort((a, b) => a.id - b.id);
@@ -254,9 +293,10 @@ function drawLink(){
 $('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
   if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
-  if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else saveLinks(); }
+  if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else saveLinks(); }
 });
 $('lbody').addEventListener('change', e => {
+  const mc = e.target.closest('input[data-mi]'); if (mc) { lk.merges[+mc.dataset.mi].kids[+mc.dataset.mj].on = mc.checked; return; }
   const i = e.target.closest('select[data-ii]'); if (i) { lk.ids[+i.dataset.ii].pick = i.value; return; }
   const s = e.target.closest('select[data-li]'); if (!s) return;
   const it = lk.items[+s.dataset.li]; it.map[+s.dataset.rid] = +s.value; it.sure[+s.dataset.rid] = true;
