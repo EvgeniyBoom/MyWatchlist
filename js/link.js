@@ -249,7 +249,7 @@ function drawLink(){
     const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
       <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${i === 3 ? L.lkAll : L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
-      <button class="btn p" id="lgo">${L.lkStart}</button></div>`;
+      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button></div></div>`;
     return;
   }
   if (lk.state === 'run') {
@@ -293,6 +293,7 @@ function drawLink(){
 $('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
   if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
+  if (e.target.id === 'lgo4') { const run = ++lkRun; lk.got = 0; runMerge(run); }
   if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else saveLinks(); }
 });
 $('lbody').addEventListener('change', e => {
