@@ -116,8 +116,18 @@ main{padding:14px max(16px,4vw) 90px}
 #reauth.on{display:flex}#reauth .btn{min-height:36px;padding:6px 12px;background:var(--acc);color:#fff}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.acts .btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 #t-demo:empty{display:none}
-select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding:9px 38px 9px 14px;cursor:pointer}
-@media(max-width:600px){header .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}header #q{grid-column:1/-1}header select{width:100%}}
+.dd{position:relative;flex:none}.dd select{display:none}
+.ddb{border:1px solid var(--line);background-color:var(--card);border-radius:12px;min-height:44px;font-size:15px;text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.dd.open .ddb{border-color:var(--ink)}
+.ddm{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:100%;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px #0000004d;gap:2px}
+.dd.open .ddm{display:grid}
+.ddm button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;font-size:15px;color:var(--ink);min-height:40px}
+.ddm button:hover,.ddm button:focus-visible{background:var(--chip);outline:0}
+.ddm button.on{font-weight:600;color:var(--acc)}
+.fld .dd{width:100%}
+.back{display:inline-flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;color:var(--ink)}
+select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding:9px 38px 9px 14px;cursor:pointer}
+@media(max-width:600px){header .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}header #q{grid-column:1/-1}header .dd{width:100%}}
 .sl{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
 .sl button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 13px 6px 10px;display:inline-flex;gap:7px;align-items:center;cursor:pointer;min-height:38px;font-size:14px;color:var(--ink)}
 .sl button:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--sc)}
@@ -159,24 +169,39 @@ const T={
   sort:{recent:'Нещодавні',rating:'За оцінкою',title:'За назвою'},st:{'Смотрю':'Дивлюсь','Просмотрено':'Переглянуто','В планах':'У планах','Отложено':'Відкладено','Брошено':'Кинуто'},
   cat:{'Аниме':'Аніме','Фильмы':'Фільми','Сериалы':'Серіали','Мультфильмы':'Мультфільми'},fmt:{'Сериал':'Серіал','Фильм':'Фільм','OVA':'OVA','ONA':'ONA','Спешл':'Спешл'},
   season:'Сезон',part:'частина',seasons:n=>n+' '+(n%10==1&&n%100!=11?'запис':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'записи':'записів'),
-    empty:'Нічого не знайдено',close:'Готово',ok:'Усе вірно',noR:'Без оцінки',stl:'Статус',rtl:'Оцінка',back:'← До списку',settings:'Налаштування',uiLang:'Мова інтерфейсу',namesLang:'Мова назв',namesHint:'Якщо назви потрібною мовою немає, показується інша.',acc:'Акаунт і таблиця',imp:'Імпорт і експорт',save:'Зберегти',edit:'Змінити',noChg:'Обери статус або оцінку',cancel:'Скасувати',willBe:'Буде',noneR:'без оцінки',seasonsH:'Сезони й частини',tracks:'Треки',tracksNone:'Треків поки немає. Опенінги та ендінги підтягнуться самі на етапі 3.4.',avg:'середня',of:'з',add:'Додавання з пошуком з’явиться на етапі 3.3',
+    empty:'Нічого не знайдено',close:'Готово',ok:'Усе вірно',noR:'Без оцінки',stl:'Статус',rtl:'Оцінка',back:'До списку',settings:'Налаштування',uiLang:'Мова інтерфейсу',namesLang:'Мова назв',namesHint:'Якщо назви потрібною мовою немає, показується інша.',acc:'Акаунт і таблиця',imp:'Імпорт і експорт',save:'Зберегти',edit:'Змінити',noChg:'Обери статус або оцінку',cancel:'Скасувати',willBe:'Буде',noneR:'без оцінки',seasonsH:'Сезони й частини',tracks:'Треки',tracksNone:'Треків поки немає. Опенінги та ендінги підтягнуться самі на етапі 3.4.',avg:'середня',of:'з',add:'Додавання з пошуком з’явиться на етапі 3.3',
   lua:'Укр',lru:'Рос',lor:'Ориг',note:'Нотатка'},
  ru:{demo:'',accHint:'',impHint:'Импорт файла любой структуры, из Shikimori и массовое добавление появятся на этапе 3.5.',saved:'Сохранено в таблицу',prefSaved:'Сохранено',saveErr:'Не удалось сохранить. Данные перезагружены, попробуй ещё раз.',signin:'Войти через Google',gText:'Аниме, фильмы и сериалы в одном списке.<br>Данные хранятся в твоей Google Таблице.',gPriv:'Сайт видит только созданную им таблицу.<br>Остальной Диск ему недоступен.',loading:'Загрузка…',noSheet:'Таблицы ещё нет',noSheetT:'Создадим на твоём Диске таблицу «Watch List». Можно сразу заполнить её из файла.',fromFile:'Создать из файла (.xlsx)',emptySheet:'Создать пустую',prev:(n,m)=>`В файле ${n} записей и ${m} треков. Будет создана новая таблица, сам файл не меняется.`,createIt:'Создать таблицу',err:'Что-то пошло не так.',retry:'Попробовать ещё',signout:'Выйти',authFail:'Не удалось войти',badFile:'Не удалось прочитать файл. Нужны листы «Список» и «Треки» с нашими колонками.',reauth:'Сессия Google закончилась',cont:'Продолжить',openSheet:'Открыть таблицу',reload:'Обновить данные',reloaded:'Данные обновлены',signedAs:'Вы вошли как',title:'Мой <b>список</b>',ui:'Язык',names:'Названия',search:'Поиск в моём списке',all:'Все',check:'Требует проверки',allcat:'Все категории',
   sort:{recent:'Недавние',rating:'По оценке',title:'По названию'},st:{'Смотрю':'Смотрю','Просмотрено':'Просмотрено','В планах':'В планах','Отложено':'Отложено','Брошено':'Брошено'},
   cat:{'Аниме':'Аниме','Фильмы':'Фильмы','Сериалы':'Сериалы','Мультфильмы':'Мультфильмы'},fmt:{'Сериал':'Сериал','Фильм':'Фильм','OVA':'OVA','ONA':'ONA','Спешл':'Спешл'},
   season:'Сезон',part:'часть',seasons:n=>n+' '+(n%10==1&&n%100!=11?'запись':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'записи':'записей'),
-    empty:'Ничего не найдено',close:'Готово',ok:'Всё верно',noR:'Без оценки',stl:'Статус',rtl:'Оценка',back:'← К списку',settings:'Настройки',uiLang:'Язык интерфейса',namesLang:'Язык названий',namesHint:'Если названия на нужном языке нет, показывается другое.',acc:'Аккаунт и таблица',imp:'Импорт и экспорт',save:'Сохранить',edit:'Изменить',noChg:'Выбери статус или оценку',cancel:'Отмена',willBe:'Будет',noneR:'без оценки',seasonsH:'Сезоны и части',tracks:'Треки',tracksNone:'Треков пока нет. Опенинги и эндинги подтянутся сами на этапе 3.4.',avg:'средняя',of:'из',add:'Добавление с поиском появится на этапе 3.3',
+    empty:'Ничего не найдено',close:'Готово',ok:'Всё верно',noR:'Без оценки',stl:'Статус',rtl:'Оценка',back:'К списку',settings:'Настройки',uiLang:'Язык интерфейса',namesLang:'Язык названий',namesHint:'Если названия на нужном языке нет, показывается другое.',acc:'Аккаунт и таблица',imp:'Импорт и экспорт',save:'Сохранить',edit:'Изменить',noChg:'Выбери статус или оценку',cancel:'Отмена',willBe:'Будет',noneR:'без оценки',seasonsH:'Сезоны и части',tracks:'Треки',tracksNone:'Треков пока нет. Опенинги и эндинги подтянутся сами на этапе 3.4.',avg:'средняя',of:'из',add:'Добавление с поиском появится на этапе 3.3',
   lua:'Укр',lru:'Рус',lor:'Ориг',note:'Заметка'},
  en:{demo:'',accHint:'',impHint:'Importing any file layout, Shikimori import and bulk add come in stage 3.5.',saved:'Saved to the sheet',prefSaved:'Saved',saveErr:'Could not save. Data reloaded, please try again.',signin:'Sign in with Google',gText:'Anime, movies and series in one list.<br>Your data stays in your own Google Sheet.',gPriv:'The site sees only the sheet it created.<br>The rest of your Drive stays private.',loading:'Loading…',noSheet:'No sheet yet',noSheetT:'We will create a “Watch List” sheet in your Drive. You can fill it from a file right away.',fromFile:'Create from file (.xlsx)',emptySheet:'Create empty',prev:(n,m)=>`The file has ${n} entries and ${m} tracks. A new sheet will be created; the file is not changed.`,createIt:'Create sheet',err:'Something went wrong.',retry:'Try again',signout:'Sign out',authFail:'Sign-in failed',badFile:'Could not read the file. It needs «Список» and «Треки» sheets with our columns.',reauth:'Google session expired',cont:'Continue',openSheet:'Open sheet',reload:'Reload data',reloaded:'Data reloaded',signedAs:'Signed in as',title:'My <b>list</b>',ui:'Language',names:'Titles',search:'Search my list',all:'All',check:'Needs review',allcat:'All categories',
   sort:{recent:'Recent',rating:'By rating',title:'By title'},st:{'Смотрю':'Watching','Просмотрено':'Completed','В планах':'Planned','Отложено':'On hold','Брошено':'Dropped'},
   cat:{'Аниме':'Anime','Фильмы':'Movies','Сериалы':'TV series','Мультфильмы':'Cartoons'},fmt:{'Сериал':'TV','Фильм':'Movie','OVA':'OVA','ONA':'ONA','Спешл':'Special'},
   season:'Season',part:'part',seasons:n=>n+(n==1?' entry':' entries'),
-    empty:'Nothing found',close:'Done',ok:'Looks right',noR:'No rating',stl:'Status',rtl:'Rating',back:'← Back to list',settings:'Settings',uiLang:'Interface language',namesLang:'Title language',namesHint:'If a title is missing in that language, another one is shown.',acc:'Account and sheet',imp:'Import and export',save:'Save',edit:'Edit',noChg:'Pick a status or rating',cancel:'Cancel',willBe:'Will be',noneR:'no rating',seasonsH:'Seasons and parts',tracks:'Tracks',tracksNone:'No tracks yet. Openings and endings will be fetched in stage 3.4.',avg:'average',of:'of',add:'Adding with search comes in stage 3.3',
+    empty:'Nothing found',close:'Done',ok:'Looks right',noR:'No rating',stl:'Status',rtl:'Rating',back:'Back to list',settings:'Settings',uiLang:'Interface language',namesLang:'Title language',namesHint:'If a title is missing in that language, another one is shown.',acc:'Account and sheet',imp:'Import and export',save:'Save',edit:'Edit',noChg:'Pick a status or rating',cancel:'Cancel',willBe:'Will be',noneR:'no rating',seasonsH:'Seasons and parts',tracks:'Tracks',tracksNone:'No tracks yet. Openings and endings will be fetched in stage 3.4.',avg:'average',of:'of',add:'Adding with search comes in stage 3.3',
   lua:'UA',lru:'RU',lor:'Orig',note:'Note'}
 };
 const STATUSES=['Смотрю','Просмотрено','В планах','Отложено','Брошено'];
 const SC={'Смотрю':'#2f7de1','Просмотрено':'#22a06b','В планах':'#8a63d2','Отложено':'#9a99a8','Брошено':'#e5484d'};
 const $=id=>document.getElementById(id);
+const BK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+function dd(sel){if(!sel)return;let w=sel.closest('.dd');
+  if(!w){w=document.createElement('div');w.className='dd';sel.before(w);w.append(sel);w.insertAdjacentHTML('beforeend','<button type="button" class="ddb" aria-haspopup="listbox" aria-expanded="false"></button><div class="ddm" role="listbox"></div>')}
+  const b=w.querySelector('.ddb'),m=w.querySelector('.ddm');b.textContent=sel.options[sel.selectedIndex]?.text||'';
+  m.innerHTML=[...sel.options].map((o,i)=>`<button type="button" role="option" aria-selected="${i===sel.selectedIndex}" data-i="${i}" class="${i===sel.selectedIndex?'on':''}">${esc(o.text)}</button>`).join('')}
+const ddClose=x=>document.querySelectorAll('.dd.open').forEach(d=>{if(d!==x){d.classList.remove('open');d.querySelector('.ddb').setAttribute('aria-expanded','false')}});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.ddb');if(b){const w=b.parentNode;ddClose(w);const o=w.classList.toggle('open');b.setAttribute('aria-expanded',o);if(o)w.querySelector('.ddm .on')?.focus();return}
+  const it=e.target.closest('.ddm [data-i]');if(it){const w=it.closest('.dd'),sel=w.querySelector('select');sel.selectedIndex=+it.dataset.i;ddClose();
+    sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));dd(sel);w.querySelector('.ddb')?.focus();return}
+  ddClose();
+});
+document.addEventListener('keydown',e=>{const w=e.target.closest?.('.dd.open');if(!w)return;
+  if(e.key==='Escape'){ddClose();w.querySelector('.ddb').focus()}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const it=[...w.querySelectorAll('.ddm button')],i=it.indexOf(document.activeElement);it[(i+(e.key==='ArrowDown'?1:-1)+it.length)%it.length].focus()}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('wl.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wl.'+k,JSON.stringify(v))}catch(e){}}};
 let lang=store.get('ui','en'),names=store.get('names',null)||({uk:'ua',ru:'ru',en:'orig'})[lang];
@@ -205,7 +230,7 @@ function renderChrome(){
   const cv=$('cat').value;
   $('cat').innerHTML=`<option value="">${t().allcat}</option>`+Object.keys(t().cat).map(c=>`<option value="${c}">${t().cat[c]}</option>`).join('');$('cat').value=cv;
   const sv=$('sort').value||store.get('sort','recent');
-  $('sort').innerHTML=Object.entries(t().sort).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('sort').value=sv;
+  $('sort').innerHTML=Object.entries(t().sort).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('sort').value=sv;dd($('cat'));dd($('sort'));
 }
 function renderTabs(){
   const cnt=s=>groups.filter(g=>s==='all'?true:s==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===s)).length;
@@ -245,13 +270,14 @@ function route(){
   if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
 }
 function drawPrefs(){
-  const L=t();$('pback').textContent=L.back;
+  const L=t();$('pback').innerHTML=BK+esc(L.back);
   $('sbody').innerHTML=`<div class="set"><h2>${L.settings}</h2>
     <div class="fld"><label for="s-ui">${L.uiLang}</label><select id="s-ui">${[['uk','Українська'],['ru','Русский'],['en','English']].map(([k,l])=>`<option value="${k}" ${k===lang?'selected':''}>${l}</option>`).join('')}</select></div>
     <div class="fld"><label for="s-nl">${L.namesLang}</label><select id="s-nl">${[['ua','Українська'],['ru','Русский'],['orig','Original (romaji)']].map(([k,l])=>`<option value="${k}" ${k===names?'selected':''}>${l}</option>`).join('')}</select><p>${L.namesHint}</p></div>
     <div class="later"><h3>${L.acc}</h3>${me?`<p>${L.signedAs} <b>${esc(me.emailAddress||me.displayName||'')}</b></p>`:''}
     <div class="acts"><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(sid||'')}" target="_blank" rel="noopener">${L.openSheet} ↗</a><button class="btn" id="s-reload">${L.reload}</button><button class="btn" id="s-out">${L.signout}</button></div>
     <h3>${L.imp}</h3><p>${L.impHint}</p></div></div>`;
+  dd($('s-ui'));dd($('s-nl'));
 }
 function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
@@ -259,7 +285,7 @@ function drawPage(){
   const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
   const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
-  $('back').textContent=L.back;
+  $('back').innerHTML=BK+esc(L.back);
   const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
       const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):''].filter(Boolean).join(', ');
       const ed=editing.has(r.id);
