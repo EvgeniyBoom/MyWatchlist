@@ -4,21 +4,25 @@ const SK = {'TV Сериал':'tv','Фильм':'movie','OVA':'ova','ONA':'ona',
 const FK = {'Сериал':'tv','Фильм':'movie','OVA':'ova','ONA':'ona','Спешл':'special'};
 let lk = {state:'intro', items:[], done:0, total:0};
 
-/* titles whose rows still share one ID */
+/* an entry keeps its ID if nobody else in the title has the same one (or it comes from Hikka / TMDB) */
+const ownId = (g, r) => r.ext && (!/^shiki:/.test(r.ext) || g.rows.filter(x => x.ext === r.ext).length === 1);
+/* the Shikimori ID used to look up the franchise */
+const frId = g => { const m = /^shiki:(\d+)$/.exec(g.k); if (m) return +m[1]; const r = g.rows.find(r => shikiId(r)); return r ? shikiId(r) : 0; };
+/* titles where some entry has no ID of its own yet (shares one, or has none) */
 function linkTargets(){
-  return groups.filter(g => g.rows.length > 1 && /^shiki:\d+$/.test(g.k) && g.rows.filter(r => r.ext === g.k).length > 1);
+  return groups.filter(g => g.rows.length > 1 && frId(g) && g.rows.some(r => !ownId(g, r)));
 }
 
 function guessLinks(g, d){
   const yr = new Date().getFullYear();
   const all = (d.nodes || []).filter(n => SK[n.kind] && n.year && n.year <= yr).sort((a, b) => a.date - b.date);
-  const hid = +g.k.split(':')[1], head = (d.nodes || []).find(n => n.id === hid);
+  const hid = frId(g), head = (d.nodes || []).find(n => n.id === hid);
   const base = ((head && head.name) || g.head.ru || '').trim();
   const re = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s+(\\d+))?(?:\\.?\\s*Часть\\s*(\\d+))?$');
   const tv = {};
   all.filter(n => SK[n.kind] === 'tv').forEach(n => { const m = re.exec(n.name.trim()); if (m) tv[(+(m[1] || 1)) + '.' + (+(m[2] || 1))] = n; });
   const rs = [...g.rows].sort((a, b) => a.id - b.id), used = new Set(), map = {}, sure = {};
-  rs.forEach(r => { const o = shikiId(r); if (o && 'shiki:' + o !== g.k) { map[r.id] = o; sure[r.id] = true; used.add(o); } }); // already has its own ID
+  rs.forEach(r => { if (!ownId(g, r)) return; const o = shikiId(r); map[r.id] = o; sure[r.id] = true; if (o) used.add(o); }); // already has its own ID
   const kindOf = r => r.season && (FK[r.fmt] || 'tv') === 'tv' ? 'tv' : (FK[r.fmt] || 'tv');
   rs.forEach(r => {
     if (r.id in map || kindOf(r) !== 'tv' || !r.season) return;
@@ -43,7 +47,7 @@ async function linkRun(){
   for (const g of list) {
     if (lk.state !== 'run') return;
     try {
-      const d = await jget(`${SHIKI}/api/animes/${g.k.split(':')[1]}/franchise`);
+      const d = await jget(`${SHIKI}/api/animes/${frId(g)}/franchise`);
       lk.items.push(guessLinks(g, d));
     } catch (e) { lk.items.push({k:g.k, nodes:[], map:{}, sure:{}, ok:false, err:true}); }
     lk.done++; drawLink();
