@@ -1,0 +1,117 @@
+// MyWatchlist: Google sign-in, Drive and Sheets, xlsx import
+'use strict';
+/* ---------- Google: sign-in, Drive, Sheets ---------- */
+const CLIENT_ID='342966418602-qcpv063h6ksjeskm39pml8iaghsc20kg.apps.googleusercontent.com';
+const SCOPE='https://www.googleapis.com/auth/drive.file';
+const SH='https://sheets.googleapis.com/v4/spreadsheets',DR='https://www.googleapis.com/drive/v3';
+const LIST_H=['ID','Название (укр)','Название (рус)','Оригинальное название','Сезон','Часть','Формат','Категория','Статус','Оценка','Дата изменения','Заметка','ID в базе'];
+const LIST_K=['id','ua','ru','orig','season','part','fmt','cat','status','rating','changed','note','ext'];
+const TR_H=['ID тайтла','Тип','Номер','Исполнитель','Название','Ссылка'],TR_K=['tid','type','num','artist','title','link'];
+const REF=[['Статус','Формат','Категория','Тип трека'],['Смотрю','Сериал','Аниме','OP'],['Просмотрено','Фильм','Фильмы','ED'],['В планах','OVA','Сериалы','OST'],['Отложено','ONA','Мультфильмы',''],['Брошено','Спешл','','']];
+let tok=store.get('tok',null),sid=store.get('sid',null),cols={},tc=null,authWait=null,me=null;
+const enc=encodeURIComponent,colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+const tokOk=()=>tok&&tok.exp>Date.now();
+
+function gisReady(){return new Promise(res=>{const w=()=>window.google?.accounts?.oauth2?res():setTimeout(w,80);w()})}
+async function signIn(){
+  await gisReady();
+  return new Promise((res,rej)=>{
+    tc=tc||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});
+    tc.callback=r=>{if(r.error)return rej(r);if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return rej({error:'scope'});
+      tok={v:r.access_token,exp:Date.now()+(r.expires_in-120)*1000};store.set('tok',tok);store.set('signed',1);res()};
+    tc.error_callback=e=>rej(e);
+    tc.requestAccessToken({prompt:store.get('signed',0)?'':'consent'});
+  });
+}
+function needAuth(){
+  if(!authWait)authWait=new Promise(res=>{const b=$('reauth');b.classList.add('on');
+    $('reauth-b').onclick=()=>signIn().then(()=>{b.classList.remove('on');authWait=null;res()}).catch(()=>toast(t().authFail))});
+  return authWait;
+}
+async function api(url,opt={},retry=1){
+  if(!tokOk())await needAuth();
+  const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+tok.v,'Content-Type':'application/json'}});
+  if(r.status===401&&retry){tok=null;store.set('tok',null);await needAuth();return api(url,opt,0)}
+  if(!r.ok){const e=new Error(r.status+' '+(await r.text()).slice(0,300));e.status=r.status;throw e}
+  return r.status===204?{}:r.json();
+}
+async function findSheet(){
+  const q=enc("appProperties has { key='watchlist' and value='1' } and trashed=false");
+  const r=await api(`${DR}/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name)`);
+  const f=r.files||[];sid=(f.find(x=>x.id===sid)||f[0]||{}).id||null;store.set('sid',sid);return sid;
+}
+async function createSheet(){
+  const s=await api(SH,{method:'POST',body:JSON.stringify({properties:{title:'Watch List'},sheets:[
+    {properties:{sheetId:0,title:'Список',gridProperties:{frozenRowCount:1}}},
+    {properties:{sheetId:1,title:'Треки',gridProperties:{frozenRowCount:1}}},
+    {properties:{sheetId:2,title:'Справочник',gridProperties:{frozenRowCount:1}}}]})});
+  const id=s.spreadsheetId;
+  await api(`${DR}/files/${id}`,{method:'PATCH',body:JSON.stringify({appProperties:{watchlist:'1'}})});
+  await api(`${SH}/${id}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:[
+    {range:"'Список'!A1",values:[LIST_H]},{range:"'Треки'!A1",values:[TR_H]},{range:"'Справочник'!A1",values:REF}]})});
+  const bold=sh=>({repeatCell:{range:{sheetId:sh,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true},backgroundColor:{red:.93,green:.93,blue:.93}}},fields:'userEnteredFormat(textFormat,backgroundColor)'}});
+  const list=(sh,c,ref)=>({setDataValidation:{range:{sheetId:sh,startRowIndex:1,startColumnIndex:c,endColumnIndex:c+1},rule:{condition:{type:'ONE_OF_RANGE',values:[{userEnteredValue:`='Справочник'!$${ref}$2:$${ref}$20`}]},showCustomUi:true,strict:false}}});
+  await api(`${SH}/${id}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[bold(0),bold(1),bold(2),
+    list(0,8,'A'),list(0,6,'B'),list(0,7,'C'),list(1,1,'D'),
+    {setDataValidation:{range:{sheetId:0,startRowIndex:1,startColumnIndex:9,endColumnIndex:10},rule:{condition:{type:'NUMBER_BETWEEN',values:[{userEnteredValue:'1'},{userEnteredValue:'10'}]},strict:true}}},
+    {addConditionalFormatRule:{index:0,rule:{ranges:[{sheetId:0,startRowIndex:1,startColumnIndex:11,endColumnIndex:12}],booleanRule:{condition:{type:'TEXT_STARTS_WITH',values:[{userEnteredValue:'проверить'}]},format:{backgroundColor:{red:1,green:.95,blue:.6}}}}}},
+    {updateDimensionProperties:{range:{sheetId:0,dimension:'COLUMNS',startIndex:1,endIndex:4},properties:{pixelSize:240},fields:'pixelSize'}},
+    {updateDimensionProperties:{range:{sheetId:0,dimension:'COLUMNS',startIndex:11,endIndex:12},properties:{pixelSize:280},fields:'pixelSize'}}]})});
+  sid=id;store.set('sid',sid);return id;
+}
+const dt=v=>{if(v===''||v==null)return 0;if(typeof v==='number')return Math.round((v-25569)*864e5+new Date().getTimezoneOffset()*6e4);const d=Date.parse(String(v).replace(' ','T'));return isNaN(d)?0:d};
+const fmtDt=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const posterOf=ext=>{const m=/^shiki:(\d+)$/.exec(ext||'');return m?`https://shikimori.io/system/animes/preview/${m[1]}.jpg`:''};
+async function loadAll(){
+  const r=await api(`${SH}/${sid}/values:batchGet?ranges=${enc("'Список'!A1:Z")}&ranges=${enc("'Треки'!A1:Z")}&valueRenderOption=UNFORMATTED_VALUE`);
+  const [lv,tv]=r.valueRanges.map(x=>x.values||[]);
+  const hd=(lv[0]||[]).map(x=>String(x).trim());cols={};LIST_H.forEach((h,i)=>{const j=hd.indexOf(h);if(j>=0)cols[LIST_K[i]]=j});
+  rows=lv.slice(1).map((v,i)=>{const r={_row:i+2};LIST_K.forEach(k=>{r[k]=k in cols?(v[cols[k]]??''):''});
+      ['ua','ru','orig','note','ext','status','fmt','cat','part'].forEach(k=>r[k]=String(r[k]).trim());
+      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=posterOf(r.ext);return r})
+    .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
+  const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});
+  tracks=tv.slice(1).map(v=>{const x={};TR_K.forEach(k=>x[k]=k in tc2?(v[tc2[k]]??''):'');return x}).filter(x=>x.tid!=='');
+  rows.forEach(r=>r.id=+r.id||r.id);tracks.forEach(x=>x.tid=+x.tid||x.tid);
+  build();loadedAt=Date.now();
+}
+let saveQ=Promise.resolve(),loadedAt=0;
+function saveRow(id){
+  saveQ=saveQ.then(async()=>{
+    let r=rows.find(x=>x.id==id);if(!r)return;
+    const a=await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(cols.id)}${r._row}`)}?valueRenderOption=UNFORMATTED_VALUE`);
+    if(String(a.values?.[0]?.[0]??'')!==String(id)){const keep={status:r.status,rating:r.rating,note:r.note,t:r.t};await loadAll();r=rows.find(x=>x.id==id);if(!r)throw new Error('row');Object.assign(r,keep)}
+    const val={status:r.status,rating:r.rating||'',changed:fmtDt(r.t),note:r.note};
+    const data=Object.keys(val).filter(k=>k in cols).map(k=>({range:`'Список'!${colL(cols[k])}${r._row}`,values:[[val[k]]]}));
+    await api(`${SH}/${sid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+    toast(t().saved);
+  }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});
+}
+function change(id,patch){
+  const r=rows.find(x=>x.id==id);Object.assign(r,patch,{t:Date.now()});
+  if(cur)drawPage();renderTabs();render();saveRow(id);
+}
+async function refresh(){try{await loadAll();renderTabs();if(cur){cur=groups.find(g=>g.k===cur.k)||null;if(cur&&!editing.size)drawPage()}else if(!document.body.classList.contains('st'))render()}catch(e){console.error(e)}}
+
+/* ---------- import from xlsx ---------- */
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+let imp=null;
+async function readFile(f){
+  await loadXLSX();
+  const wb=XLSX.read(await f.arrayBuffer());
+  const aoa=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true}):null;
+  const L=aoa('Список')||aoa(wb.SheetNames[0]);if(!L||!L.length)throw new Error('fmt');
+  const hd=L[0].map(x=>String(x).trim()),ix=LIST_H.map(h=>hd.indexOf(h));
+  if(ix[1]<0&&ix[2]<0&&ix[3]<0)throw new Error('fmt');
+  let next=1;const out=L.slice(1).filter(r=>[1,2,3].some(i=>ix[i]>=0&&String(r[ix[i]]).trim())).map(r=>LIST_H.map((h,i)=>{let v=ix[i]>=0?r[ix[i]]:'';if(i===10&&typeof v==='number')v=fmtDt(dt(v));return v??''}));
+  out.forEach(r=>{if(+r[0]>=next)next=+r[0]+1});out.forEach(r=>{if(r[0]===''){r[0]=next++}});
+  const TT=aoa('Треки');let tr=[];if(TT&&TT.length){const th=TT[0].map(x=>String(x).trim()),tx=TR_H.map(h=>th.indexOf(h));if(tx[0]>=0)tr=TT.slice(1).filter(r=>r[tx[0]]!=='').map(r=>TR_H.map((h,i)=>tx[i]>=0?r[tx[i]]:''))}
+  return {name:f.name,list:out,tracks:tr};
+}
+async function doImport(){
+  const id=await createSheet();
+  if(imp){const ap=(rng,values)=>values.length&&api(`${SH}/${id}/values/${enc(rng)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,{method:'POST',body:JSON.stringify({values})});
+    await ap("'Список'!A1",imp.list);await ap("'Треки'!A1",imp.tracks)}
+  imp=null;
+}
+

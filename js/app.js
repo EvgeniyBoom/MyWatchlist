@@ -1,0 +1,73 @@
+// MyWatchlist: start screens, event handlers, start-up
+'use strict';
+/* ---------- gate screens ---------- */
+let gs=null,gx=null;
+function gate(state,extra){
+  gs=state;gx=extra;const L=t();document.body.classList.toggle('gate',!!state);if(!state)return;
+  const box=c=>$('gate').innerHTML=`<div class="gbox"><h1>${L.title}</h1>${c}<div class="glang"><div class="seg">${[['en','EN'],['uk','UA'],['ru','RU']].map(([k,l])=>`<button data-l="${k}" class="${k===lang?'on':''}">${l}</button>`).join('')}</div></div></div>`;
+  if(state==='signin')box(`<p>${L.gText}</p><button class="btn p big1" id="g-in">${L.signin}</button><p class="small">${L.gPriv}</p>`);
+  if(state==='loading')box(`<p>${L.loading}</p>`);
+  if(state==='nosheet')box(`<h2>${L.noSheet}</h2><p>${L.noSheetT}</p><label class="btn p big1">${L.fromFile}<input type="file" id="g-file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="g-empty">${L.emptySheet}</button><button class="lnk" id="g-out">${L.signout}</button>`);
+  if(state==='preview')box(`<h2>${esc(imp.name)}</h2><p>${L.prev(imp.list.length,imp.tracks.length)}</p><button class="btn p big1" id="g-go">${L.createIt}</button><button class="btn" id="g-back">${L.cancel}</button>`);
+  if(state==='error')box(`<p>${esc(extra||L.err)}</p><button class="btn p" id="g-retry">${L.retry}</button><button class="lnk" id="g-out">${L.signout}</button>`);
+}
+async function start(){
+  try{
+    gate('loading');
+    if(!await findSheet()){gate('nosheet');return}
+    await loadAll();
+    if(!groups.some(g=>g.rows.some(r=>r.status===tab))&&tab!=='all'&&tab!=='check')tab='all';
+    gate(null);renderChrome();renderTabs();route();
+    api(`${DR}/about?fields=user(displayName,emailAddress)`).then(a=>{me=a.user}).catch(()=>{});
+  }catch(e){console.error(e);gate('error',String(e.message||e))}
+}
+function signOut(){try{if(tok&&window.google)google.accounts.oauth2.revoke(tok.v,()=>{})}catch(e){}
+  tok=null;sid=null;rows=[];groups=[];tracks=[];store.set('tok',null);store.set('sid',null);store.set('signed',0);location.hash='list';gate('signin')}
+$('gate').addEventListener('click',async e=>{
+  const lb=e.target.closest('[data-l]');if(lb){lang=lb.dataset.l;store.set('ui',lang);if(!store.get('names',null))names=({uk:'ua',ru:'ru',en:'orig'})[lang];renderChrome();gate(gs,gx);return}
+  const id=e.target.id;
+  if(id==='g-in'){try{await signIn();start()}catch(err){toast(t().authFail,3000)}}
+  if(id==='g-empty'){imp=null;gate('loading');try{await doImport();start()}catch(err){gate('error',err.message)}}
+  if(id==='g-go'){gate('loading');try{await doImport();start()}catch(err){gate('error',err.message)}}
+  if(id==='g-back'){imp=null;gate('nosheet')}
+  if(id==='g-retry')start();
+  if(id==='g-out')signOut();
+});
+$('gate').addEventListener('change',async e=>{if(e.target.id!=='g-file'||!e.target.files[0])return;
+  try{imp=await readFile(e.target.files[0]);gate('preview')}catch(err){console.error(err);toast(t().badFile,4000)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sid&&rows.length&&Date.now()-loadedAt>60000&&!editing.size)refresh()});
+
+$('gear').onclick=()=>{location.hash='prefs'};
+$('pback').onclick=goList;
+$('sbody').addEventListener('change',e=>{
+  if(e.target.id==='s-ui'){lang=e.target.value;store.set('ui',lang)}
+  if(e.target.id==='s-nl'){names=e.target.value;store.set('names',names)}
+  if(e.target.id==='s-sz'){gsize=e.target.value;store.set('size',gsize);applyLayout()}
+  if(e.target.id==='s-wd'){wide=e.target.value==='w';store.set('wide',wide);applyLayout()}
+  renderChrome();renderTabs();drawPrefs();toast(t().prefSaved);
+});
+$('sbody').addEventListener('click',async e=>{
+  if(e.target.id==='s-out')signOut();
+  if(e.target.id==='s-reload'){await refresh();toast(t().reloaded)}
+});
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);renderTabs();render()};
+$('grid').onclick=e=>{const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
+['q','cat'].forEach(i=>$(i).addEventListener('input',render));
+$('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);render()});
+$('add').onclick=()=>toast(t().add);
+$('pbody').addEventListener('click',e=>{
+  const norm=(k,v)=>k==='rating'?(+v||''):v;
+  const setP=(id,k,v)=>{const row=rows.find(x=>x.id==id),d={...(pend[id]||{})};if(norm(k,row[k])===norm(k,v))delete d[k];else d[k]=norm(k,v);if(Object.keys(d).length)pend[id]=d;else delete pend[id];drawPage()};
+  const r=e.target.closest('[data-r]');if(r){const id=r.dataset.r,row=rows.find(x=>x.id==id),n=+r.dataset.n,eff=pend[id]&&'rating' in pend[id]?pend[id].rating:(+row.rating||'');setP(id,'rating',n);return}
+  const rc=e.target.closest('[data-rc]');if(rc){setP(rc.dataset.rc,'rating','');return}
+  const s=e.target.closest('[data-st]');if(s){setP(s.dataset.st,'status',s.dataset.v);return}
+  const ed=e.target.closest('[data-ed]');if(ed){editing.add(+ed.dataset.ed);drawPage();return}
+  const sv=e.target.closest('[data-save]');if(sv){const id=sv.dataset.save,d=pend[id];if(!d)return;delete pend[id];editing.delete(+id);change(id,d);return}
+  const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);drawPage();return}
+  const o=e.target.closest('[data-ok]');if(o)change(o.dataset.ok,{note:''});
+  const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();history.replaceState(null,'','#t-'+selId);drawPage()}
+});
+$('back').onclick=goList;
+addEventListener('hashchange',route);
+renderChrome();
+if(tokOk())start();else gate('signin');

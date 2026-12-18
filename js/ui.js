@@ -1,0 +1,109 @@
+// MyWatchlist: list, title page, settings page
+'use strict';
+function build(){
+  const m=new Map();
+  rows.forEach(r=>{const k=r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
+  groups=[...m.values()];
+  groups.forEach(g=>{
+    g.rows.sort((a,b)=>a.id-b.id);
+    const fc={},fn={};g.rows.forEach(r=>{if(!r.season)fc[r.fmt]=(fc[r.fmt]||0)+1});g.rows.forEach(r=>{if(!r.season&&fc[r.fmt]>1)r._n=fn[r.fmt]=(fn[r.fmt]||0)+1;else delete r._n});
+    g.head=g.rows[0];
+  });
+}
+function gStatus(g){const s=g.rows.map(r=>r.status);return STATUSES.find(x=>x!=='Просмотрено'&&s.includes(x)&&x==='Смотрю')||(s.every(x=>x==='Просмотрено')?'Просмотрено':s.find(x=>x!=='Просмотрено')||s[0])}
+function gRating(g){const v=g.rows.map(r=>+r.rating).filter(Boolean);return v.length?Math.round(v.reduce((a,b)=>a+b)/v.length*10)/10:0}
+function gChanged(g){return Math.max(...g.rows.map(r=>r.t||0))}
+
+function renderChrome(){
+  document.documentElement.lang=lang==='uk'?'uk':lang;
+  $('t-title').innerHTML=t().title;$('reauth-t').textContent=t().reauth;$('reauth-b').textContent=t().cont;$('q').placeholder=t().search;
+  $('t-demo').textContent=t().demo;
+  const cv=$('cat').value;
+  $('cat').innerHTML=`<option value="">${t().allcat}</option>`+Object.keys(t().cat).map(c=>`<option value="${c}">${t().cat[c]}</option>`).join('');$('cat').value=cv;
+  const sv=$('sort').value||store.get('sort','recent');
+  $('sort').innerHTML=Object.entries(t().sort).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('sort').value=sv;dd($('cat'));dd($('sort'));
+}
+function renderTabs(){
+  const cnt=s=>groups.filter(g=>s==='all'?true:s==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===s)).length;
+  $('tabs').innerHTML=[['all',t().all],...STATUSES.map(s=>[s,t().st[s]]),['check',t().check]].map(([k,l])=>
+    `<button class="tab ${k==='check'?'warn':''} ${k===tab?'on':''}" data-v="${k}">${esc(l)}<span>${cnt(k)}</span></button>`).join('');
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,sort=$('sort').value;
+  let list=groups.filter(g=>
+    (tab==='all'||(tab==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===tab)))&&
+    (!cat||g.head.cat===cat)&&
+    (!q||g.rows.some(r=>[r.ua,r.ru,r.orig].some(x=>String(x).toLowerCase().includes(q)))));
+  const cmp={recent:(a,b)=>gChanged(b)-gChanged(a)||b.head.id-a.head.id,rating:(a,b)=>gRating(b)-gRating(a),
+    title:(a,b)=>nameOf(a.head).localeCompare(nameOf(b.head),lang)}[sort];
+  list.sort(cmp);
+  $('grid').innerHTML=list.length?list.map(g=>{
+    const h=g.head,st=gStatus(g),L=t(),n=g.rows.length,done=g.rows.filter(r=>r.status==='Просмотрено').length;
+    const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),h.year].filter(Boolean).join(' · ');
+    const rs=g.rows.map(r=>+r.rating).filter(Boolean),lo=Math.min(...rs),hi=Math.max(...rs);
+    const score=rs.length?`<span class="score">★ ${lo===hi?hi:lo+'–'+hi}${rs.length<n?` <small>(${rs.length}/${n})</small>`:''}</span>`:st==='В планах'?'':`<span class="score none">${L.noR}</span>`;
+    const stTxt=n>1&&st!=='Просмотрено'&&done?`${L.st[st]} · ${done} ${L.of} ${n}`:L.st[st]||st;
+    return `<button class="c" data-k="${esc(g.k)}">
+      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" onerror="this.remove()">`:''}
+      ${rs.length?`<span class="rt">★ ${lo===hi?hi:lo+'–'+hi}</span>`:''}${g.rows.some(isCheck)?'<span class="ck"></span>':''}</div>
+      ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
+      <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
+}
+let selId=null;
+const pickRow=g=>(g.rows.find(r=>r.status==='Смотрю')||g.rows.find(r=>r.status!=='Просмотрено'&&r.status!=='В планах')||g.rows[0]);
+function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+pickRow(g).id}
+let listY=0;
+function goList(){location.hash='list';if(location.hash!=='#list')route();else setTimeout(()=>{if(document.body.classList.contains('pg')||document.body.classList.contains('st'))route()},50)}
+function route(){
+  const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();
+  const st=location.hash==='#prefs';const was=document.body.classList.contains('pg')||document.body.classList.contains('st');if(!was&&(cur||st))listY=scrollY;
+  document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);
+  if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
+}
+function drawPrefs(){
+  const L=t();$('pback').innerHTML=BK+esc(L.back);
+  $('sbody').innerHTML=`<div class="set"><h2>${L.settings}</h2>
+    <div class="fld"><label for="s-ui">${L.uiLang}</label><select id="s-ui">${[['uk','Українська'],['ru','Русский'],['en','English']].map(([k,l])=>`<option value="${k}" ${k===lang?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="fld"><label for="s-nl">${L.namesLang}</label><select id="s-nl">${[['ua','Українська'],['ru','Русский'],['orig','Original (romaji)']].map(([k,l])=>`<option value="${k}" ${k===names?'selected':''}>${l}</option>`).join('')}</select><p>${L.namesHint}</p></div>
+    <div class="fld"><label for="s-sz">${L.gridSize}</label><select id="s-sz">${['s','m','l'].map(k=>`<option value="${k}" ${k===gsize?'selected':''}>${L.sizes[k]}</option>`).join('')}</select></div>
+    <div class="fld"><label for="s-wd">${L.pageW}</label><select id="s-wd">${['c','w'].map(k=>`<option value="${k}" ${k===(wide?'w':'c')?'selected':''}>${L.widths[k]}</option>`).join('')}</select></div>
+    <div class="later"><h3>${L.acc}</h3>${me?`<p>${L.signedAs} <b>${esc(me.emailAddress||me.displayName||'')}</b></p>`:''}
+    <div class="acts"><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(sid||'')}" target="_blank" rel="noopener">${L.openSheet} ↗</a><button class="btn" id="s-reload">${L.reload}</button><button class="btn" id="s-out">${L.signout}</button></div>
+    <h3>${L.imp}</h3><p>${L.impHint}</p></div></div>`;
+  dd($('s-ui'));dd($('s-sz'));dd($('s-wd'));dd($('s-nl'));
+}
+function drawPage(){
+  const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
+  const lab=r=>r.season?`${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'');
+  const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
+  const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
+  const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
+  $('back').innerHTML=BK+esc(L.back);
+  const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
+      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):''].filter(Boolean).join(', ');
+      const ed=editing.has(r.id);
+      return `<div class="s ${solo?'solo':''} ${ed?'ed':''}">
+      <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
+      ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
+      <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
+      <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button></div>`
+      :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
+        <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
+      ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
+  const big=(h.poster||'').replace('/preview/','/original/');
+  $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" onerror="this.remove()">`:''}</div>
+    <div class="hi"><h2>${esc(nameOf(h))}</h2><ul class="names">
+      ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}</ul>
+      <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
+      ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}</div>`:''}
+      ${blk(sel,true)}
+      ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-ok="${sel.id}">${L.ok}</button></div>`:''}
+    </div>
+    <div class="ht"><h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
+      <span class="nm">${esc(x.title||x.artist||'')}${x.title&&x.artist?`<small>${esc(x.artist)}</small>`:''}</span>
+      <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
+    </div></div>`;
+}
+let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
+
