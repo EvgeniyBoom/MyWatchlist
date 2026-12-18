@@ -69,7 +69,8 @@ function drawPrefs(){
     <div class="fld"><label for="s-wd">${L.pageW}</label><select id="s-wd">${['c','w'].map(k=>`<option value="${k}" ${k===(wide?'w':'c')?'selected':''}>${L.widths[k]}</option>`).join('')}</select></div>
     <div class="later"><h3>${L.acc}</h3>${me?`<p>${L.signedAs} <b>${esc(me.emailAddress||me.displayName||'')}</b></p>`:''}
     <div class="acts"><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(sid||'')}" target="_blank" rel="noopener">${L.openSheet} ↗</a><button class="btn" id="s-reload">${L.reload}</button><button class="btn" id="s-out">${L.signout}</button></div>
-    <h3>${L.imp}</h3><p>${L.impHint}</p></div></div>`;
+    <h3>${L.imp}</h3><p>${L.impHint}</p>
+    <h3>${L.srcH}</h3><p>${L.srcT} <a href="https://shikimori.one" target="_blank" rel="noopener">Shikimori</a>, <a href="https://hikka.io" target="_blank" rel="noopener">Hikka</a>, <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p><p class="tmdb"><a href="https://www.themoviedb.org" target="_blank" rel="noopener" aria-label="TMDB"><svg viewBox="0 0 120 16" width="96" height="13" aria-hidden="true"><defs><linearGradient id="tg"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><rect width="120" height="16" rx="8" fill="url(#tg)"/><text x="60" y="12" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="11" fill="#0d253f">TMDB</text></svg></a> This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div></div>`;
   dd($('s-ui'));dd($('s-sz'));dd($('s-wd'));dd($('s-nl'));
 }
 function drawPage(){

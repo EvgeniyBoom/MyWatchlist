@@ -158,3 +158,4 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .addto{border:1px dashed var(--line);background:none;border-radius:999px;padding:6px 13px;cursor:pointer;min-height:38px;font-size:14px;color:var(--mute)}.addto:hover{color:var(--ink);border-color:var(--ink)}
 @media(max-width:600px){.addf{grid-template-columns:1fr}.addf>.ph{width:120px}}
 .warnbox a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;margin-top:8px;min-height:36px;padding:6px 12px}
+.later a{color:var(--acc2)}.tmdb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
