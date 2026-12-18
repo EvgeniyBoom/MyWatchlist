@@ -30,10 +30,20 @@ async function runSearch(){
   try {
     let res;
     if (adds.src === 'anime') {
-      const d = await jget(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`);
+      // Shikimori hides some titles (e.g. Girls/Boys Love), so Hikka results are mixed in too
+      const [d, hk] = await Promise.all([jget(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`),
+        PROXY ? jget(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => ({})) : {}]);
       res = d.map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
         kind:a.kind, fmt:KIND[a.kind]||'', year:(a.aired_on||'').slice(0,4), eps:a.episodes||a.episodes_aired||0,
         img:a.image?.preview ? SHIKI + a.image.preview.replace(/\?.*$/,'') : ''}));
+      const have = new Set(res.map(x => x.id));
+      res.forEach(x => { const h = (hk.list||[]).find(a => a.mal_id === x.id); if (h) x.ua = h.title_ua || ''; });
+      (hk.list||[]).filter(a => a.mal_id && !have.has(a.mal_id)).forEach(a => res.push({src:'hikka', id:a.mal_id, ext:'mal:'+a.mal_id,
+        ru:'', ua:a.title_ua||'', orig:a.title_ja||a.title_en||'', title:a.title_ua||a.title_en||a.title_ja||'', kind:a.media_type, fmt:KIND[a.media_type]||'',
+        year:String(a.year||''), eps:a.episodes_total||a.episodes_released||0, img:a.image||''}));
+      // Hikka ranks better for UA/EN/romaji queries: follow its order, then the rest of Shikimori
+      const rank = new Map((hk.list||[]).map((a, i) => [a.mal_id, i]));
+      res = res.map((x, i) => [x, rank.has(x.id) ? rank.get(x.id) : 100 + i]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
     } else {
       if (!PROXY) throw new Error('noproxy');
       const d = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
@@ -57,12 +67,15 @@ function inList(x){ return rows.filter(r => (r.ext && r.ext === x.ext) || (x.ori
 async function pickResult(i){
   const x = adds.res[i]; if (!x) return; adds.delArm = false;
   const p = {ua:'', ru:x.ru, orig:x.orig, ext:x.ext, img:x.img, fmt:x.fmt, season:'', part:'', status:'В планах', rating:'', link:adds.link, loading:true, src:x.src};
-  p.cat = x.src==='shiki' ? 'Аниме' : x.anim ? (x.olang==='ja' ? 'Аниме' : 'Мультфильмы') : x.mt==='movie' ? 'Фильмы' : 'Сериалы';
+  p.ua = x.ua || '';
+  p.cat = x.src!=='tmdb' ? 'Аниме' : x.anim ? (x.olang==='ja' ? 'Аниме' : 'Мультфильмы') : x.mt==='movie' ? 'Фильмы' : 'Сериалы';
   adds.pick = p; drawAdd(); scrollTo(0,0);
   try {
-    if (x.src === 'shiki') {
+    if (x.src === 'hikka') {
+      if (!p.link && !adds.fix) { const g = groups.find(g => g.rows.some(r => r.ext === x.ext)); if (g) p.link = g.k; }
+    } else if (x.src === 'shiki') {
       const tasks = [];
-      if (PROXY) tasks.push(jget(`${PROXY}/hikka/search?q=${enc(x.orig)}`).then(h => { const m = (h.list||[]).find(a => a.mal_id === x.id); if (m) p.ua = m.title_ua || ''; }).catch(()=>{}));
+      if (PROXY && !p.ua) tasks.push(jget(`${PROXY}/hikka/search?q=${enc(x.orig)}`).then(h => { const m = (h.list||[]).find(a => a.mal_id === x.id); if (m) p.ua = m.title_ua || ''; }).catch(()=>{}));
       if (!p.link && !adds.fix) tasks.push(jget(`${SHIKI}/api/animes/${x.id}/franchise`).then(f => {
         const ids = new Set((f.nodes||[]).map(n => 'shiki:'+n.id));
         const g = groups.find(g => g.rows.some(r => ids.has(r.ext)));
@@ -114,8 +127,8 @@ function drawAdd(keepFocus){
       A.q.trim().length < 2 ? `<p class="note">${L.addHint}</p>` :
       (A.res.length ? A.res.map((x,i) => { const d = inList(x).length;
         return `<button class="ar" data-pick="${i}"><span class="ai">${x.img ? `<img alt="" loading="lazy" src="${esc(x.img)}" onerror="this.remove()">` : ''}</span>
-          <span class="at"><b>${esc(x.src==='shiki' ? (names==='orig' ? x.orig : x.ru || x.orig) : (x.title || x.orig))}</b>
-          <small>${esc([x.src==='shiki' ? (names==='orig' ? x.ru : x.orig) : x.orig !== x.title ? x.orig : '', L.fmt[x.fmt]||x.fmt, x.year, x.eps ? x.eps + ' ' + L.eps : ''].filter(Boolean).join(' · '))}</small></span>
+          <span class="at"><b>${esc(x.src==='shiki' ? (names==='orig' ? x.orig : x.ru || x.orig) : x.src==='hikka' ? (names==='orig' ? x.orig : x.ua || x.orig) : (x.title || x.orig))}</b>
+          <small>${esc([x.src==='shiki' ? (names==='orig' ? x.ru : x.orig) : x.orig !== x.title ? x.orig : '', x.src==='hikka' ? 'Hikka' : '', L.fmt[x.fmt]||x.fmt, x.year, x.eps ? x.eps + ' ' + L.eps : ''].filter(Boolean).join(' · '))}</small></span>
           ${d ? `<span class="dupb">${L.inList}</span>` : ''}</button>`; }).join('') : `<p class="note">${L.nothing}</p>`) +
       (fx ? '' : `<button class="lnk" id="amanual">${L.manual}</button>`);
     $('ares').innerHTML = res;
@@ -177,7 +190,7 @@ async function commitAdd(){
     // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
     const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^tmdb:/.test(ext) || !ext ? (P.img || '') : '', fr}));
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : '', fr}));
     if (vals[0].img && !('img' in cols)) await addColumn('img');
     if (fr && !('fr' in cols)) await addColumn('fr');
     const width = Math.max(...Object.values(cols)) + 1;
@@ -193,7 +206,7 @@ $('aback').onclick = () => { if (adds.pick) { adds.pick = null; $('abody').inner
 async function commitFix(){
   const P = adds.pick, id = adds.fix, g = groups.find(x => x.rows.some(r => r.id == id)); if (!P || !g || adds.busy) return;
   adds.busy = true; $('afix').disabled = true;
-  await fixTitle(g, {ua:P.ua.trim(), ru:P.ru.trim(), orig:P.orig.trim()}, {id, ext:P.ext, img:/^tmdb:/.test(P.ext) ? P.img : ''});
+  await fixTitle(g, {ua:P.ua.trim(), ru:P.ru.trim(), orig:P.orig.trim()}, {id, ext:P.ext, img:/^(tmdb|mal):/.test(P.ext) ? P.img : ''});
   adds.busy = false; adds.fix = null; location.hash = 't-' + id;
 }
 $('abody').addEventListener('input', e => {

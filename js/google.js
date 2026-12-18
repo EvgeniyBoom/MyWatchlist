@@ -118,7 +118,7 @@ function writeRows(list){
 }
 /* the same names for every entry of a title; clears the «проверить» mark; optional new ID / poster for one entry */
 function fixTitle(g,nm,one){
-  const nk=/^(shiki|tmdb):/.test(g.k)&&!(one&&g.k===rows.find(r=>r.id==one.id)?.ext&&one.ext)?g.k:(one&&one.ext)||g.k;
+  const nk=/^(shiki|tmdb|mal):/.test(g.k)&&!(one&&g.k===rows.find(r=>r.id==one.id)?.ext&&one.ext)?g.k:(one&&one.ext)||g.k;
   const list=g.rows.map(r=>{const p={ua:nm.ua,ru:nm.ru,orig:nm.orig};if(isCheck(r))p.note='';
     if(g.rows.length>1&&r.fr!==nk)p.fr=nk;
     if(one&&r.id==one.id){p.ext=one.ext;if(one.img||'img' in cols)p.img=one.img||''}
