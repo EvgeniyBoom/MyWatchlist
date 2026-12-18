@@ -29,7 +29,9 @@ async function loadMeta(list){
   return got;
 }
 /* TMDB keeps a poster, name and episode count for every season of a series */
-const tvKey=r=>{const m=/^tmdb:tv:(\d+)$/.exec(r.ext||'');return m&&r.season?`tv:${m[1]}:${r.season}`:''};
+/* a season with no ID of its own uses the series ID of its title */
+const tvExt=r=>r.ext||((r.fr&&rows.find(x=>x!==r&&(x.fr===r.fr||x.ext===r.fr)&&/^tmdb:tv:/.test(x.ext)))||{}).ext||'';
+const tvKey=r=>{const m=/^tmdb:tv:(\d+)$/.exec(tvExt(r));return m&&r.season?`tv:${m[1]}:${r.season}`:''};
 const mkey=r=>shikiId(r)||tvKey(r);
 async function loadTv(list){
   let got=0;
@@ -162,7 +164,7 @@ function drawPage(){
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
       :`<ul class="names">
-      ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}<li><button class="lnk ned" data-ned="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.editNames}</button></li></ul>`}
+      ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}<li><button class="lnk ned" data-ned="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.editNames}</button> <button class="lnk ned" data-find="${sel.id}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>${L.findDb}</button></li></ul>`}
       <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
       ${own?`<p class="own"><b>${esc(own)}</b></p>`:''}
       ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}<button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`:`<div class="sl"><button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`}

@@ -122,6 +122,7 @@ function fixTitle(g,nm,one){
   const list=g.rows.map(r=>{const p={ua:nm.ua,ru:nm.ru,orig:nm.orig};if(isCheck(r))p.note='';
     if(g.rows.length>1&&r.fr!==nk)p.fr=nk;
     if(one&&r.id==one.id){p.ext=one.ext;if(one.img||'img' in cols)p.img=one.img||''}
+    else if(one&&/^tmdb:tv:/.test(one.ext||'')&&!r.ext&&r.season)p.ext=one.ext; // a series has one TMDB ID for all its seasons
     return {id:r.id,patch:p}});
   return writeRows(list);
 }
