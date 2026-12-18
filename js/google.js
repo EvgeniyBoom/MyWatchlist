@@ -104,13 +104,13 @@ function saveRow(id){
   }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});
 }
 /* write fields of several entries at once: [{id, patch}]; rows are looked up again right before writing */
-function writeRows(list){
+function writeRows(list,keepDate){
   saveQ=saveQ.then(async()=>{
     await loadAll();
     for(const k of ['img','fr'])if(list.some(x=>x.patch[k])&&!(k in cols))await addColumn(k);
     const data=[];
     list.forEach(({id,patch})=>{const r=rows.find(x=>x.id==id);if(!r)return;
-      Object.entries({...patch,changed:fmtDt(Date.now())}).forEach(([k,v])=>{if(k in cols)data.push({range:`'Список'!${colL(cols[k])}${r._row}`,values:[[v]]})})});
+      Object.entries(keepDate?patch:{...patch,changed:fmtDt(Date.now())}).forEach(([k,v])=>{if(k in cols)data.push({range:`'Список'!${colL(cols[k])}${r._row}`,values:[[v]]})})});
     if(data.length)await api(`${SH}/${sid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
     await loadAll();renderTabs();toast(t().fixed);
   }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});

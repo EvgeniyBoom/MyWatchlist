@@ -181,3 +181,6 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .warnbox .del{background:none;color:#e5484d;border:1px solid #e5484d66;margin-top:8px}.warnbox .del.arm{background:#e5484d;color:#fff}
 .gnr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.gnr span{font-size:12.5px;padding:3px 10px;border-radius:999px;background:light-dark(#00000010,#ffffff14);border:1px solid var(--line)}
 .lksteps{margin:8px 0 18px;padding-left:20px;display:grid;gap:6px}
+.ppk{margin:0 0 14px;padding:12px;border-radius:14px;background:light-dark(#ffffffcc,#00000055);border:1px solid var(--line)}.ppk .note{margin:0 0 8px}
+.ppl{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}.ppl button{flex:0 0 auto;width:96px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--chip);cursor:pointer}.ppl button.on{border-color:var(--acc)}.ppl img{width:100%;height:100%;object-fit:cover;display:block}
+.ppo{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ppo input{flex:1 1 220px;min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}

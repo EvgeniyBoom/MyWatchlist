@@ -117,13 +117,23 @@ function render(){
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
-let selId=null,delArm=null,nameEd=false;
+let selId=null,delArm=null,nameEd=false,pp=null;
+/* poster choices for one entry: Shikimori, Hikka, TMDB */
+async function posterChoices(r){
+  const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.img||r.poster||'').replace('/system/animes/preview/','/system/animes/original/'));
+  const sid0=shikiId(r),mal=sid0||+((/^mal:(\d+)$/.exec(r.ext)||[])[1]||0),tm=/^tmdb:(movie|tv):(\d+)$/.exec(tvExt(r));
+  if(sid0){add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
+  if(mal&&PROXY){try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua)}`);const m=(h.list||[]).find(a=>a.mal_id===mal);if(m)add(m.image)}catch(e){}}
+  if(tm&&PROXY){try{if(tm[1]==='tv'&&r.season){const s=await jget(`${PROXY}/tmdb/tv/${tm[2]}/season/${r.season}?language=en-US`);if(s.poster_path)add('https://image.tmdb.org/t/p/w500'+s.poster_path)}
+    const a=await jget(`${PROXY}/tmdb/${tm[1]}/${tm[2]}?language=${tmdbLang()}`);if(a.poster_path)add('https://image.tmdb.org/t/p/w500'+a.poster_path)}catch(e){}}
+  return out;
+}
 const pickRow=g=>(g.rows.find(r=>r.status==='Смотрю')||g.rows.find(r=>r.status!=='Просмотрено'&&r.status!=='В планах')||g.rows[0]);
 function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+pickRow(g).id}
 let listY=0;
 function goList(){location.hash='list';if(location.hash!=='#list')route();else setTimeout(()=>{if(document.body.classList.contains('pg')||document.body.classList.contains('st'))route()},50)}
 function route(){
-  const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();nameEd=false;
+  const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();nameEd=false;pp=null;
   const st=location.hash==='#prefs',ad=location.hash==='#add',lkp=location.hash==='#link';const was=['pg','st','ad','lk'].some(c=>document.body.classList.contains(c));if(!was&&(cur||st||ad||lkp))listY=scrollY;
   document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);document.body.classList.toggle('ad',ad);document.body.classList.toggle('lk',lkp);
   if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else if(ad){drawAdd();scrollTo(0,0)}else if(lkp){if(['done','error'].includes(lk.state))lk={state:'intro'};drawLink();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
@@ -163,12 +173,14 @@ function drawPage(){
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
   const sm=meta[mkey(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
-  const big=((sm&&sm.p)||sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
+  const big=(sel.img||(sm&&sm.p)||sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
       :`<ul class="names">
-      ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}<li><button class="lnk ned" data-ned="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.editNames}</button> <button class="lnk ned" data-find="${sel.id}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>${L.findDb}</button></li></ul>`}
+      ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}<li><button class="lnk ned" data-ned="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.editNames}</button> <button class="lnk ned" data-find="${sel.id}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>${L.findDb}</button> <button class="lnk ned" data-pp="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>${L.ppBtn}</button></li></ul>
+      ${pp?`<div class="ppk">${pp.loading?`<p class="note">${L.searching}</p>`:`<p class="note">${L.ppHint}</p><div class="ppl">${pp.list.map(u=>`<button data-ppu="${esc(u)}" class="${u===(sel.img||sel.poster)?'on':''}"><img alt="" src="${esc(u)}" loading="lazy" onerror="this.parentNode.remove()"></button>`).join('')}</div>
+        <div class="ppo"><input id="pp-url" placeholder="${esc(L.ppUrl)}"><button class="btn" data-ppurl="1">${L.save}</button><button class="btn" data-ppx="1">${L.cancel}</button></div>`}</div>`:''}`}
       <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt,relDate(sel.date)?L.released+': '+relDate(sel.date):''].filter(Boolean).join(' · '))}</p>
       ${(sel.genres||h.genres)?`<div class="gnr">${String(sel.genres||h.genres).split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(genreName(x))}</span>`).join('')}</div>`:''}
       ${own?`<p class="own"><b>${esc(own)}</b></p>`:''}
