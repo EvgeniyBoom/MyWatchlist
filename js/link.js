@@ -1,8 +1,8 @@
-// MyWatchlist: one-time wizard that gives every season / OVA / film its own Shikimori ID
+// MyWatchlist: data check wizard: 1) IDs for titles without one, 2) own ID for every season / OVA / film, 3) posters, genres, release dates
 'use strict';
 const SK = {'TV Сериал':'tv','Фильм':'movie','OVA':'ova','ONA':'ona','Спецвыпуск':'special','TV Спецвыпуск':'special'};
 const FK = {'Сериал':'tv','Фильм':'movie','OVA':'ova','ONA':'ona','Спешл':'special'};
-let lk = {state:'intro', items:[], done:0, total:0};
+let lk = {state:'intro'};
 
 /* an entry keeps its ID if nobody else in the title has the same one (or it comes from Hikka / TMDB) */
 const ownId = (g, r) => r.ext && (!/^shiki:/.test(r.ext) || g.rows.filter(x => x.ext === r.ext).length === 1);
@@ -40,38 +40,204 @@ function guessLinks(g, d){
   return {k:g.k, nodes:all, map, sure, ok:rs.every(r => sure[r.id])};
 }
 
-async function linkRun(){
-  const list = linkTargets();
-  lk = {state:'run', items:[], done:0, total:list.length};
-  drawLink();
-  for (const g of list) {
-    if (lk.state !== 'run') return;
-    try {
-      const d = await jget(`${SHIKI}/api/animes/${frId(g)}/franchise`);
-      lk.items.push(guessLinks(g, d));
-    } catch (e) { lk.items.push({k:g.k, nodes:[], map:{}, sure:{}, ok:false, err:true}); }
-    lk.done++; drawLink();
-    await new Promise(r => setTimeout(r, 750)); // Shikimori allows ~90 requests a minute
+
+/* ---------- shared ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let lkRun = 0; // bumped on cancel: a running step stops at its next pause
+async function shikiGet(path){
+  for (let i = 0; i < 3; i++) {
+    try { return await jget(`${SHIKI}/api/${path}`); }
+    catch (e) { if (e.message === '404') throw e; await sleep(2500); } // 429: Shikimori asks to slow down
   }
-  lk.state = 'review'; drawLink();
+  throw new Error('busy');
+}
+/* write fields of many entries: [{id, patch}] */
+async function batchWrite(list){
+  await loadAll();
+  for (const k of ['fr', 'img', 'genres', 'date']) if (list.some(x => x.patch[k]) && !(k in cols)) await addColumn(k);
+  const data = [];
+  list.forEach(({id, patch}) => { const r = rows.find(x => x.id == id); if (!r) return;
+    Object.entries(patch).forEach(([k, v]) => { if (k in cols) data.push({range:`'Список'!${colL(cols[k])}${r._row}`, values:[[v]]}); }); });
+  for (let i = 0; i < data.length; i += 400)
+    await api(`${SH}/${sid}/values:batchUpdate`, {method:'POST', body:JSON.stringify({valueInputOption:'RAW', data:data.slice(i, i + 400)})});
+  await loadAll(); renderTabs();
+}
+const prog = (label) => { lk.done++; drawLink(); };
+
+/* ---------- step 1: titles with no ID at all ---------- */
+const idTargets = () => groups.filter(g => g.rows.every(r => !r.ext));
+const qOf = h => String(h.orig || '').split(' / ')[0].trim() || h.ru || h.ua;
+async function findCands(g){
+  const h = g.head, q = qOf(h), out = [];
+  if (h.cat === 'Аниме') {
+    const [d, hk] = await Promise.all([shikiGet(`animes?search=${enc(q)}&limit=6`).catch(() => []),
+      PROXY && (h.orig || h.ua) ? jget(`${PROXY}/hikka/search?q=${enc(String(h.orig || '').split(' / ')[0] || h.ua)}`).catch(() => ({})) : {}]);
+    d.forEach(a => out.push({ext:'shiki:' + a.id, ru:a.russian || '', orig:a.name || '', ua:'', kind:KIND[a.kind] || a.kind || '', year:(a.aired_on || '').slice(0, 4)}));
+    (hk.list || []).slice(0, 4).forEach(a => {
+      const o = out.find(c => c.ext === 'shiki:' + a.mal_id); if (o) { o.ua = a.title_ua || ''; return; }
+      out.push({ext:'mal:' + a.mal_id, ru:'', orig:a.title_ja || a.title_en || '', ua:a.title_ua || '', kind:KIND[a.media_type] || a.media_type || '', year:String(a.year || ''), img:a.image || ''});
+    });
+  } else if (PROXY) {
+    const d = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=ru-RU&include_adult=false`).catch(() => ({}));
+    (d.results || []).filter(x => x.media_type === 'movie' || x.media_type === 'tv').slice(0, 6).forEach(x => out.push({ext:`tmdb:${x.media_type}:${x.id}`,
+      ru:x.title || x.name || '', orig:x.original_title || x.original_name || '', ua:'', kind:x.media_type === 'movie' ? 'Фильм' : 'Сериал',
+      year:(x.release_date || x.first_air_date || '').slice(0, 4), img:x.poster_path ? 'https://image.tmdb.org/t/p/w342' + x.poster_path : ''}));
+  }
+  const same = c => [[c.orig, String(h.orig || '').split(' / ')[0]], [c.orig, h.orig], [c.ru, h.ru], [c.ua, h.ua]].some(([a, b]) => a && b && normT(a) === normT(b));
+  const hits = out.filter(same), fmtOk = c => !h.fmt || c.kind === h.fmt || (h.fmt === 'Сериал' && c.kind === 'ONA');
+  const best = hits.find(fmtOk) || hits[0];
+  // not sure: suggest only a candidate whose name contains the title's name (or the other way round), else «skip»
+  const near = c => [[c.orig, String(h.orig || '').split(' / ')[0]], [c.ru, h.ru], [c.ua, h.ua]].some(([a, b]) => { a = normT(a); b = normT(b); return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)); });
+  const words = v => new Set(String(v || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  const overlap = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.max(A.size, B.size); };
+  const score = c => (near(c) ? 1 : Math.max(overlap(c.orig, String(h.orig || '').split(' / ')[0]), overlap(c.ru, h.ru))) + (fmtOk(c) ? .05 : 0);
+  const top = out.map(c => [c, score(c)]).sort((a, b) => b[1] - a[1])[0];
+  const guess = top && top[1] >= .4 ? top[0] : null;
+  return {k:g.k, cands:out, pick:best ? best.ext : (guess ? guess.ext : ''), ok:!!best && (hits.length === 1 || hits.filter(fmtOk).length === 1)};
+}
+async function runIds(run){
+  const list = idTargets();
+  Object.assign(lk, {step:1, state:'run', ids:[], done:0, total:list.length}); drawLink();
+  for (const g of list) {
+    if (run !== lkRun) return;
+    try { lk.ids.push(await findCands(g)); } catch (e) { lk.ids.push({k:g.k, cands:[], pick:'', ok:false}); }
+    prog(); await sleep(g.head.cat === 'Аниме' ? 750 : 250);
+  }
+  if (lk.ids.length) { lk.state = 'review'; drawLink(); } else runLinks(run);
+}
+async function saveIds(){
+  const run = lkRun; lk.state = 'saving'; drawLink();
+  try {
+    const list = [];
+    for (const it of lk.ids) {
+      const g = groups.find(x => x.k === it.k), c = it.cands.find(x => x.ext === it.pick); if (!g || !c) continue;
+      const tv = /^tmdb:tv:/.test(c.ext);
+      g.rows.forEach(r => {
+        const p = {};
+        if (r === g.head || (tv && r.season)) p.ext = c.ext;
+        if (g.rows.length > 1) p.fr = c.ext;
+        ['ua', 'ru', 'orig'].forEach(k => { if (!r[k] && c[k]) p[k] = c[k]; }); // only fill names that are empty
+        if (Object.keys(p).length) list.push({id:r.id, patch:p});
+      });
+    }
+    await batchWrite(list); toast(t().saved);
+    runLinks(run);
+  } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
 }
 
+/* ---------- step 2: own ID for every season / OVA / film ---------- */
+async function runLinks(run){
+  if (run !== lkRun) return;
+  const list = linkTargets();
+  Object.assign(lk, {step:2, state:'run', items:[], done:0, total:list.length}); drawLink();
+  for (const g of list) {
+    if (run !== lkRun) return;
+    try { lk.items.push(guessLinks(g, await shikiGet(`animes/${frId(g)}/franchise`))); }
+    catch (e) { lk.items.push({k:g.k, nodes:[], map:{}, sure:{}, ok:false, err:true}); }
+    prog(); await sleep(750);
+  }
+  if (lk.items.length) { lk.state = 'review'; drawLink(); } else runData(run);
+}
+async function saveLinks(){
+  const run = lkRun; lk.state = 'saving'; drawLink();
+  try {
+    const meta = store.get('meta', {}), list = [];
+    for (const it of lk.items) {
+      const g = groups.find(x => x.k === it.k); if (!g) continue;
+      for (const r of g.rows) {
+        const nid = +(it.map[r.id] || 0), n = it.nodes.find(x => x.id === nid);
+        if (n) meta[n.id] = {...(meta[n.id] || {}), n:n.name, d:n.date, k:n.kind, y:n.year};
+        list.push({id:r.id, patch:{ext:n ? 'shiki:' + n.id : r.ext, fr:it.k}});
+      }
+    }
+    store.set('meta', meta);
+    await batchWrite(list); toast(t().saved);
+    runData(run);
+  } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
+}
+
+/* ---------- step 3: poster, genres and release date for every entry ---------- */
+const DEMO = new Set(['Shounen', 'Seinen', 'Shoujo', 'Josei']);
+const dataTargets = () => rows.filter(r => r.ext && !r.date);
+const iso = v => typeof v === 'number' ? new Date(v * 1000).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
+async function fetchData(r, cache){
+  const ext = r.ext;
+  let m = /^shiki:(\d+)$/.exec(ext);
+  if (m) {
+    try {
+      const a = cache[ext] || (cache[ext] = await shikiGet(`animes/${m[1]}`));
+      const u = a.image && (a.image.original || '');
+      return {genres:(a.genres || []).map(g => g.name).filter(g => !DEMO.has(g)).join(', '), date:a.aired_on || '',
+        img:!r.img && /\/uploads\//.test(u) ? SHIKI + u.replace(/\?.*$/, '') : ''};
+    } catch (e) { if (e.message !== '404') throw e; m = [0, m[1]]; } // removed from Shikimori: ask Hikka below
+  }
+  const mal = m ? m[1] : (/^mal:(\d+)$/.exec(ext) || [])[1];
+  if (mal) {
+    if (!PROXY) return null;
+    const h = await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig || '').split(' / ')[0] || r.ua)}`);
+    const a = (h.list || []).find(x => x.mal_id === +mal); if (!a) return null;
+    return {genres:(a.genres || []).map(g => g.name_en).filter(Boolean).join(', '), date:a.start_date ? iso(a.start_date) : '', img:!r.img || !/^mal:/.test(ext) ? a.image || '' : ''};
+  }
+  m = /^tmdb:(movie|tv):(\d+)$/.exec(ext);
+  if (m && PROXY) {
+    const key = `tmdb:${m[1]}:${m[2]}`, a = cache[key] || (cache[key] = await jget(`${PROXY}/tmdb/${m[1]}/${m[2]}?language=en-US`));
+    const out = {genres:(a.genres || []).map(g => g.name).join(', '), date:a.release_date || a.first_air_date || '', img:''};
+    if (m[1] === 'tv' && r.season) {
+      const s = await jget(`${PROXY}/tmdb/tv/${m[2]}/season/${r.season}?language=en-US`).catch(() => null);
+      if (s) { out.date = s.air_date || out.date; if (s.poster_path) out.img = 'https://image.tmdb.org/t/p/w342' + s.poster_path; }
+    }
+    if (!out.img && !r.img && a.poster_path) out.img = 'https://image.tmdb.org/t/p/w342' + a.poster_path;
+    return out;
+  }
+  return null;
+}
+async function runData(run){
+  if (run !== lkRun) return;
+  const list = dataTargets(), cache = {}, upd = [];
+  Object.assign(lk, {step:3, state:'run', done:0, total:list.length, got:0}); drawLink();
+  for (const r of list) {
+    if (run !== lkRun) return;
+    try {
+      const d = await fetchData(r, cache);
+      if (d && (d.date || d.genres)) { const p = {date:d.date || '', genres:d.genres || ''}; if (d.img && d.img !== r.img) p.img = d.img; upd.push({id:r.id, patch:p}); lk.got++; }
+    } catch (e) { console.error(e); }
+    prog(); await sleep(/^shiki:/.test(r.ext) ? 750 : 250);
+  }
+  lk.state = 'saving'; drawLink();
+  try { if (upd.length) await batchWrite(upd); lk.state = 'done'; drawLink(); toast(t().saved); }
+  catch (e) { console.error(e); lk.state = 'error'; drawLink(); }
+}
+
+/* ---------- screen ---------- */
 function drawLink(){
   const L = t(), b = $('lbody');
   $('lback').innerHTML = BK + esc(L.back);
+  const head = `<h2>${L.lkTitle}</h2>${lk.step && lk.state !== 'intro' ? `<p class="note">${L.lkStep(lk.step)}: <b>${L.lkSteps[lk.step - 1]}</b></p>` : ''}`;
   if (lk.state === 'intro') {
-    const n = linkTargets().length;
-    b.innerHTML = `<div class="set"><h2>${L.lkTitle}</h2><p class="lead">${L.lkIntro}</p>
-      ${n ? `<p><b>${L.lkFound(n)}</b></p><button class="btn p" id="lgo">${L.lkStart}</button>` : `<p>${L.lkNone}</p>`}</div>`;
+    const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
+    b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
+      <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
+      ${a + c + d ? `<button class="btn p" id="lgo">${L.lkStart}</button>` : `<p>${L.lkNone}</p>`}</div>`;
     return;
   }
   if (lk.state === 'run') {
-    b.innerHTML = `<div class="set"><h2>${L.lkTitle}</h2><p>${L.lkRun} ${lk.done} / ${lk.total}</p>
-      <div class="prog"><i style="width:${lk.total ? lk.done / lk.total * 100 : 0}%"></i></div></div>`;
+    b.innerHTML = `<div class="set">${head}<p>${L.lkRun} ${lk.done} / ${lk.total}</p>
+      <div class="prog"><i style="width:${lk.total ? lk.done / lk.total * 100 : 0}%"></i></div><p class="note">${L.lkKeepOpen}</p></div>`;
     return;
   }
-  if (lk.state === 'saving' || lk.state === 'done') {
-    b.innerHTML = `<div class="set"><h2>${L.lkTitle}</h2><p>${lk.state === 'saving' ? L.lkSaving : L.lkDone}</p>${lk.state === 'done' ? `<a class="btn p" href="#list">${L.back}</a>` : ''}</div>`;
+  if (lk.state === 'saving' || lk.state === 'done' || lk.state === 'error') {
+    b.innerHTML = `<div class="set">${head}<p>${lk.state === 'saving' ? L.lkSaving : lk.state === 'error' ? L.saveErr : L.lkDone(lk.got || 0)}</p>${lk.state !== 'saving' ? `<a class="btn p" href="#list">${L.back}</a>` : ''}</div>`;
+    return;
+  }
+  const foot = `<div class="cfm"><span>${L.lkSaveHint}</span><button class="btn p" id="lsave">${L.lkNext}</button><a class="btn" href="#list">${L.cancel}</a></div>`;
+  const parts = (arr, item) => { const un = arr.map((it, i) => [it, i]).filter(([it]) => !it.ok), su = arr.map((it, i) => [it, i]).filter(([it]) => it.ok);
+    return `<p class="lead">${L.lkSum(su.length, un.length)}</p>${un.length ? `<h3 class="lkh">${L.lkCheck}</h3>${un.map(([it, i]) => item(it, i)).join('')}` : ''}
+      ${su.length ? `<details class="lkd"><summary>${L.lkAuto(su.length)}</summary>${su.map(([it, i]) => item(it, i)).join('')}</details>` : ''}`; };
+  if (lk.step === 1) {
+    const item = (it, idx) => { const g = groups.find(x => x.k === it.k); if (!g) return '';
+      return `<div class="lki ${it.ok ? '' : 'warn'}"><h3>${esc(nameOf(g.head))}</h3><div class="lkr"><span class="${it.ok ? '' : 'q'}">${esc([L.cat[g.head.cat] || g.head.cat, g.rows.length > 1 ? L.seasons(g.rows.length) : L.fmt[g.head.fmt] || g.head.fmt].filter(Boolean).join(' · '))}</span>
+        <select data-ii="${idx}"><option value="">${L.lkSkip}</option>${it.cands.map(c => `<option value="${esc(c.ext)}" ${c.ext === it.pick ? 'selected' : ''}>${esc([c.ru || c.ua || c.orig, c.orig && (c.ru || c.ua) ? c.orig : '', L.fmt[c.kind] || c.kind, c.year, /^mal:/.test(c.ext) ? 'Hikka' : ''].filter(Boolean).join(' · '))}</option>`).join('')}</select></div></div>`; };
+    b.innerHTML = `<div class="set">${head}${parts(lk.ids, item)}${foot}</div>`;
     return;
   }
   const item = (it, idx) => {
@@ -82,42 +248,16 @@ function drawLink(){
       ${rs.map(r => `<div class="lkr"><span class="${it.sure[r.id] ? '' : 'q'}">${esc(r.season ? `${L.season} ${r.season}${r.part ? ', ' + L.part + ' ' + r.part : ''}` : (L.fmt[r.fmt] || r.fmt || '—'))} <small>${esc(L.st[r.status] || r.status)}</small></span>
         <select data-li="${idx}" data-rid="${r.id}">${opts(it.map[r.id] || 0)}</select></div>`).join('')}</div>`;
   };
-  const unsure = lk.items.map((it, i) => [it, i]).filter(([it]) => !it.ok), sure = lk.items.map((it, i) => [it, i]).filter(([it]) => it.ok);
-  b.innerHTML = `<div class="set"><h2>${L.lkTitle}</h2><p class="lead">${L.lkSum(sure.length, unsure.length)}</p>
-    ${unsure.length ? `<h3 class="lkh">${L.lkCheck}</h3>${unsure.map(([it, i]) => item(it, i)).join('')}` : ''}
-    ${sure.length ? `<details class="lkd"><summary>${L.lkAuto(sure.length)}</summary>${sure.map(([it, i]) => item(it, i)).join('')}</details>` : ''}
-    <div class="cfm"><span>${L.lkSaveHint}</span><button class="btn p" id="lsave">${L.save}</button><a class="btn" href="#list">${L.cancel}</a></div></div>`;
+  b.innerHTML = `<div class="set">${head}${parts(lk.items, item)}${foot}</div>`;
 }
 
-async function linkSave(){
-  lk.state = 'saving'; drawLink();
-  try {
-    await loadAll();
-    if (!('fr' in cols)) await addColumn('fr');
-    const meta = store.get('meta', {}), data = [];
-    for (const it of lk.items) {
-      const g = groups.find(x => x.k === it.k); if (!g) continue;
-      for (const r of g.rows) {
-        const nid = +(it.map[r.id] || 0), n = it.nodes.find(x => x.id === nid);
-        const ext = n ? 'shiki:' + n.id : r.ext;
-        if (n) meta[n.id] = {n:n.name, d:n.date, k:n.kind, y:n.year};
-        data.push({range:`'Список'!${colL(cols.ext)}${r._row}`, values:[[ext]]}, {range:`'Список'!${colL(cols.fr)}${r._row}`, values:[[it.k]]});
-      }
-    }
-    store.set('meta', meta);
-    for (let i = 0; i < data.length; i += 400)
-      await api(`${SH}/${sid}/values:batchUpdate`, {method:'POST', body:JSON.stringify({valueInputOption:'RAW', data:data.slice(i, i + 400)})});
-    await loadAll(); renderTabs();
-    lk.state = 'done'; drawLink(); toast(t().saved);
-  } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
-}
-
-$('lback').onclick = () => { if (lk.state === 'run') lk.state = 'intro'; goList(); };
+$('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
-  if (e.target.id === 'lgo') linkRun();
-  if (e.target.id === 'lsave') linkSave();
+  if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
+  if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else saveLinks(); }
 });
 $('lbody').addEventListener('change', e => {
+  const i = e.target.closest('select[data-ii]'); if (i) { lk.ids[+i.dataset.ii].pick = i.value; return; }
   const s = e.target.closest('select[data-li]'); if (!s) return;
   const it = lk.items[+s.dataset.li]; it.map[+s.dataset.rid] = +s.value; it.sure[+s.dataset.rid] = true;
 });

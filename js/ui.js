@@ -42,6 +42,10 @@ async function loadTv(list){
   }
   return got;
 }
+/* release date as text in the interface language; the sheet may hold a text date or a Sheets serial number */
+const relDate=v=>{if(v===''||v==null)return '';let d;if(typeof v==='number'||/^\d{4,5}$/.test(v))d=new Date(Math.round((+v-25569)*864e5));else{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v);if(!m)return String(v);d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]))}
+  return isNaN(d)?'':d.toLocaleDateString(({uk:'uk-UA',ru:'ru-RU',en:'en-GB'})[lang],{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})};
+const yearOf=v=>{if(!v)return '';if(/^\d{4}-/.test(v))return String(v).slice(0,4);if(/^\d{4,5}$/.test(v))return String(new Date(Math.round((+v-25569)*864e5)).getUTCFullYear());return ''};
 const shortName=(n,base)=>{n=String(n||'').trim();base=String(base||'').trim();if(base&&n.toLowerCase().startsWith(base.toLowerCase())){const s=n.slice(base.length).replace(/^[\s:.,\-–—!]+/,'').trim();if(s)return s}return n};
 /* newer Shikimori titles keep posters under /uploads/… instead of the usual address: look the real one up once and save it in «Постер» */
 const pmQ=new Set(),pmDone=new Set();let pmT=null;
@@ -103,7 +107,7 @@ function render(){
   list.sort(cmp);
   $('grid').innerHTML=list.length?list.map(g=>{
     const h=g.head,st=gStatus(g),L=t(),n=g.rows.length,done=g.rows.filter(r=>r.status==='Просмотрено').length;
-    const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),h.year].filter(Boolean).join(' · ');
+    const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),yearOf(h.date)].filter(Boolean).join(' · ');
     const rs=g.rows.map(r=>+r.rating).filter(Boolean),lo=Math.min(...rs),hi=Math.max(...rs);
     const score=rs.length?`<span class="score">★ ${lo===hi?hi:lo+'–'+hi}${rs.length<n?` <small>(${rs.length}/${n})</small>`:''}</span>`:st==='В планах'?'':`<span class="score none">${L.noR}</span>`;
     const stTxt=n>1&&st!=='Просмотрено'&&done?`${L.st[st]} · ${done} ${L.of} ${n}`:L.st[st]||st;
@@ -122,7 +126,7 @@ function route(){
   const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();nameEd=false;
   const st=location.hash==='#prefs',ad=location.hash==='#add',lkp=location.hash==='#link';const was=['pg','st','ad','lk'].some(c=>document.body.classList.contains(c));if(!was&&(cur||st||ad||lkp))listY=scrollY;
   document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);document.body.classList.toggle('ad',ad);document.body.classList.toggle('lk',lkp);
-  if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else if(ad){drawAdd();scrollTo(0,0)}else if(lkp){drawLink();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
+  if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else if(ad){drawAdd();scrollTo(0,0)}else if(lkp){if(['done','error'].includes(lk.state))lk={state:'intro'};drawLink();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
 }
 function drawPrefs(){
   const L=t();$('pback').innerHTML=BK+esc(L.back);
@@ -165,7 +169,8 @@ function drawPage(){
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
       :`<ul class="names">
       ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}<li><button class="lnk ned" data-ned="1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.editNames}</button> <button class="lnk ned" data-find="${sel.id}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>${L.findDb}</button></li></ul>`}
-      <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
+      <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt,relDate(sel.date)?L.released+': '+relDate(sel.date):''].filter(Boolean).join(' · '))}</p>
+      ${(sel.genres||h.genres)?`<div class="gnr">${String(sel.genres||h.genres).split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(genreName(x))}</span>`).join('')}</div>`:''}
       ${own?`<p class="own"><b>${esc(own)}</b></p>`:''}
       ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}<button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`:`<div class="sl"><button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`}
       ${blk(sel,true)}

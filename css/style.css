@@ -179,3 +179,5 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .nedit{display:grid;gap:8px;margin:0 0 14px;max-width:620px}.nedit .fld{margin:0}.nedit .cfm{margin-top:4px}
 .warnbox .btn{margin-right:4px}
 .warnbox .del{background:none;color:#e5484d;border:1px solid #e5484d66;margin-top:8px}.warnbox .del.arm{background:#e5484d;color:#fff}
+.gnr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.gnr span{font-size:12.5px;padding:3px 10px;border-radius:999px;background:light-dark(#00000010,#ffffff14);border:1px solid var(--line)}
+.lksteps{margin:8px 0 18px;padding-left:20px;display:grid;gap:6px}
