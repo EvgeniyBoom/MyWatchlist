@@ -69,6 +69,7 @@ async function pickResult(i){
     } else {
       const [ru, uk] = await Promise.all(['ru-RU','uk-UA'].map(l => jget(`${PROXY}/tmdb/${x.mt}/${x.id}?language=${l}`).catch(()=>({}))));
       p.ru = ru.title || ru.name || ''; p.ua = uk.title || uk.name || '';
+      if (x.mt === 'tv') p.nseasons = ru.number_of_seasons || uk.number_of_seasons || 0;
     }
   } catch (e) {}
   if (p.link) applyLink(p);
@@ -129,7 +130,8 @@ function drawAdd(keepFocus){
     <div class="frow">
       <div class="fld"><label for="f-cat">${L.catL}</label><select id="f-cat" data-f="cat">${CATS.map(c => `<option value="${c}" ${c===P.cat?'selected':''}>${L.cat[c]}</option>`).join('')}</select></div>
       <div class="fld"><label for="f-fmt">${L.fmtL}</label><select id="f-fmt" data-f="fmt">${FORMATS.concat(FORMATS.includes(P.fmt)||!P.fmt?[]:[P.fmt]).map(c => `<option value="${c}" ${c===P.fmt?'selected':''}>${L.fmt[c]||c}</option>`).join('')}</select></div>
-      ${inp('season', L.season)}${inp('part', L.partL)}
+      <div class="fld"><label for="f-season">${L.season}</label><input id="f-season" data-f="season" value="${esc(P.season)}" inputmode="numeric" placeholder="1 / 1-3 / 1,3">
+        <p>${P.nseasons>1?`${L.allSeasonsOf} ${P.nseasons}. <button class="lnk" id="aall">${L.allSeasons}</button>`:L.seasonHint}</p></div>${inp('part', L.partL)}
     </div>
     <div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s => `<button data-ast="${s}" style="--sc:${SC[s]}" class="${P.status===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
     <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-ar="${n}" class="${+P.rating===n?'on':''}">${n}</button>`).join('')}<button data-ar="" aria-label="clear">✕</button></div>
@@ -138,21 +140,34 @@ function drawAdd(keepFocus){
   ['f-cat','f-fmt'].forEach(id => dd($(id)));
 }
 
+function parseSeasons(v){
+  v = String(v ?? '').replace(/\s/g, '');
+  if (!v) return [''];
+  const out = [];
+  for (const part of v.split(',')) {
+    const m = /^(\d+)(?:[-–](\d+))?$/.exec(part); if (!m) return null;
+    const a = +m[1], b = m[2] ? +m[2] : a; if (b < a || b - a > 50) return null;
+    for (let i = a; i <= b; i++) if (!out.includes(i)) out.push(i);
+  }
+  return out;
+}
+
 async function commitAdd(){
   const P = adds.pick; if (!P || adds.busy) return;
   adds.busy = true; $('ago').disabled = true;
   try {
-    const next = Math.max(0, ...rows.map(r => +r.id || 0)) + 1;
+    const seasons = parseSeasons(P.season); if (!seasons) { toast(t().badSeason, 3000); adds.busy = false; $('ago').disabled = false; return; }
+    let next = Math.max(0, ...rows.map(r => +r.id || 0)) + 1; const first = next;
     const ext = P.link ? (groups.find(g => g.k === P.link)?.head.ext || P.ext) : P.ext;
-    const val = {id:next, ua:P.ua, ru:P.ru, orig:P.orig, season:P.season===''?'':+P.season||P.season, part:P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^tmdb:/.test(P.ext)||P.link&&P.ext!==ext ? P.img : ''};
-    if (val.img && !('img' in cols)) await addColumn('img');
-    const width = Math.max(...Object.values(cols)) + 1, row = Array(width).fill('');
-    Object.keys(val).forEach(k => { if (k in cols) row[cols[k]] = val[k]; });
-    await api(`${SH}/${sid}/values/${enc("'Список'!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {method:'POST', body:JSON.stringify({values:[row]})});
+    const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^tmdb:/.test(P.ext)||P.link&&P.ext!==ext ? P.img : ''}));
+    if (vals[0].img && !('img' in cols)) await addColumn('img');
+    const width = Math.max(...Object.values(cols)) + 1;
+    const out = vals.map(val => { const row = Array(width).fill(''); Object.keys(val).forEach(k => { if (k in cols) row[cols[k]] = val[k]; }); return row; });
+    await api(`${SH}/${sid}/values/${enc("'Список'!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {method:'POST', body:JSON.stringify({values:out})});
     await loadAll();
     adds.busy = false; toast(t().added);
-    location.hash = 't-' + next;
+    location.hash = 't-' + first;
   } catch (e) { console.error(e); adds.busy = false; toast(t().saveErr, 4000); drawAdd(); }
 }
 
@@ -169,6 +184,7 @@ $('abody').addEventListener('click', e => {
   const st = e.target.closest('[data-ast]'); if (st) { adds.pick.status = st.dataset.ast; drawAdd(); return; }
   const r = e.target.closest('[data-ar]'); if (r) { adds.pick.rating = r.dataset.ar; drawAdd(); return; }
   if (e.target.id === 'aunlink') { unLink(adds.pick); drawAdd(); return; }
+  if (e.target.id === 'aall') { adds.pick.season = '1-' + adds.pick.nseasons; drawAdd(); return; }
   if (e.target.id === 'ago') { commitAdd(); return; }
   if (e.target.id === 'acancel') { adds.pick = null; $('abody').innerHTML = ''; drawAdd(); }
 });
