@@ -10,6 +10,7 @@ let adds = {src:'anime', q:'', res:[], busy:false, err:'', pick:null, link:null}
 let addTimer = null, addSeq = 0;
 
 function openAdd(linkK, fixId){
+  $('abody').innerHTML = ''; // start clean: no search box or results left from the previous visit
   adds = {src:'anime', q:'', res:[], busy:false, err:'', pick:null, link:linkK||null, fix:fixId||null};
   const fr = fixId && rows.find(r => r.id == fixId);
   if (fr) { adds.link = null; adds.q = fr.orig || fr.ru || fr.ua; adds.src = /^tmdb:/.test(fr.ext) || fr.cat !== 'Аниме' ? 'tmdb' : 'anime'; location.hash = 'add'; runSearch(); return; }
