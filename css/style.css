@@ -178,3 +178,4 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .ned{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;padding:0}
 .nedit{display:grid;gap:8px;margin:0 0 14px;max-width:620px}.nedit .fld{margin:0}.nedit .cfm{margin-top:4px}
 .warnbox .btn{margin-right:4px}
+.warnbox .del{background:none;color:#e5484d;border:1px solid #e5484d66;margin-top:8px}.warnbox .del.arm{background:#e5484d;color:#fff}

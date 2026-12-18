@@ -54,7 +54,7 @@ async function runSearch(){
 function inList(x){ return rows.filter(r => (r.ext && r.ext === x.ext) || (x.orig && normT(r.orig) === normT(x.orig))); }
 
 async function pickResult(i){
-  const x = adds.res[i]; if (!x) return;
+  const x = adds.res[i]; if (!x) return; adds.delArm = false;
   const p = {ua:'', ru:x.ru, orig:x.orig, ext:x.ext, img:x.img, fmt:x.fmt, season:'', part:'', status:'В планах', rating:'', link:adds.link, loading:true, src:x.src};
   p.cat = x.src==='shiki' ? 'Аниме' : x.anim ? (x.olang==='ja' ? 'Аниме' : 'Мультфильмы') : x.mt==='movie' ? 'Фильмы' : 'Сериалы';
   adds.pick = p; drawAdd(); scrollTo(0,0);
@@ -126,6 +126,8 @@ function drawAdd(keepFocus){
     $('abody').innerHTML = `<div class="addf">
       <div class="ph">${P.img ? `<img alt="" src="${esc(P.img)}" onerror="this.remove()">` : ''}<i>${esc((P.ru||P.orig||P.ua||'?').slice(0,1))}</i></div>
       <div class="set"><h2>${esc(P.ru || P.orig || P.ua)}</h2>${P.loading ? `<p class="note">${L.loadingNames}</p>` : ''}
+      ${(() => { const fg = groups.find(x => x.rows.some(r => r.id == A.fix)), d = [...new Set(inList(P).filter(r => !fg || !fg.rows.includes(r)).map(r => groups.find(g => g.rows.includes(r))))].filter(Boolean);
+        return d.length ? `<div class="warnbox">${L.dupFix}<br>${d.map(g => `<a class="btn" href="#t-${g.head.id}">${esc(nameOf(g.head))} →</a>`).join(' ')} <button class="btn del ${A.delArm ? 'arm' : ''}" id="afdel" data-to="${d[0].head.id}">${A.delArm ? L.delSure : L.delDup}</button></div>` : ''; })()}
       <div class="frow">${inp('ua', L.lua)}${inp('ru', L.lru)}${inp('orig', L.lor)}</div>
       <div class="cfm"><span>${L.fixHint}</span><button class="btn p" id="afix" ${P.loading||!(P.ua||P.ru||P.orig)?'disabled':''}>${L.save}</button><button class="btn" id="acancel">${L.cancel}</button></div>
       </div></div>`;
@@ -208,5 +210,8 @@ $('abody').addEventListener('click', e => {
   if (e.target.id === 'aall') { adds.pick.season = '1-' + adds.pick.nseasons; drawAdd(); return; }
   if (e.target.id === 'ago') { commitAdd(); return; }
   if (e.target.id === 'afix') { commitFix(); return; }
+  if (e.target.id === 'afdel') { if (!adds.delArm) { adds.delArm = true; drawAdd(); return; }
+    const id = adds.fix, to = e.target.dataset.to; adds.delArm = false; adds.fix = null; adds.pick = null;
+    removeRow(id); saveQ.then(() => { location.hash = 't-' + to; }); return; }
   if (e.target.id === 'acancel') { adds.pick = null; $('abody').innerHTML = ''; drawAdd(); }
 });
