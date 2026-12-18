@@ -121,7 +121,8 @@ main{padding:14px var(--px) 90px}
 #page{position:relative;overflow:hidden;min-height:100vh}#pbody{position:relative}
 .bdw{position:absolute;left:0;right:0;top:0;height:560px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
 .bd{position:absolute;inset:-80px;background-size:cover;background-position:center 25%;filter:blur(60px) saturate(1.3);opacity:.32}
-.hi .edit{background:var(--chip);border-color:transparent}
+.hi .edit{background:light-dark(#ffffffd9,#ffffff24);border:1px solid light-dark(#00000026,#ffffff4d);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:7px;padding:8px 14px 8px 12px}.hi .edit:hover{background:light-dark(#fff,#ffffff38)}
+@media(min-width:601px){.s.solo:not(.ed) .view{flex:0 0 auto;flex-wrap:nowrap}.s.solo:not(.ed) .rv{flex:0 0 auto}.s.solo:not(.ed) .meter{width:200px;flex:none}}
 .hero{position:relative;grid-template-columns:minmax(0,300px) minmax(0,1fr);grid-template-areas:"p i" "p t";grid-template-rows:auto 1fr;column-gap:clamp(20px,3.5vw,48px);padding-top:32px;padding-bottom:40px}
 .hp{grid-area:p;align-self:start;box-shadow:0 18px 50px #0006}.hi{grid-area:i}.ht{grid-area:t;max-width:760px}.hi{max-width:900px}
 .ht h3{font:600 18px Unbounded,Rubik,sans-serif;margin:26px 0 6px}
@@ -306,7 +307,7 @@ function drawPage(){
       const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):''].filter(Boolean).join(', ');
       const ed=editing.has(r.id);
       return `<div class="s ${solo?'solo':''} ${ed?'ed':''}">
-      <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}">${L.edit}</button>`}</div>
+      <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
       ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
       <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
       <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button></div>`
