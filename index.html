@@ -116,6 +116,16 @@ main{padding:14px max(16px,4vw) 90px}
 #reauth.on{display:flex}#reauth .btn{min-height:36px;padding:6px 12px;background:var(--acc);color:#fff}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.acts .btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 #t-demo:empty{display:none}
+#page{position:relative;overflow:hidden;min-height:100vh}#pbody{position:relative}
+.bdw{position:absolute;left:0;right:0;top:0;height:560px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+.bd{position:absolute;inset:-80px;background-size:cover;background-position:center 25%;filter:blur(60px) saturate(1.3);opacity:.32}
+.hi .edit{background:var(--chip);border-color:transparent}
+.hero{position:relative;max-width:1240px;margin:0 auto;grid-template-columns:minmax(0,300px) minmax(0,1fr);grid-template-areas:"p i" "p t";grid-template-rows:auto 1fr;column-gap:clamp(20px,3.5vw,48px);padding-top:32px;padding-bottom:40px}
+.hp{grid-area:p;align-self:start;box-shadow:0 18px 50px #0006}.hi{grid-area:i}.ht{grid-area:t;max-width:720px}
+.ht h3{font:600 18px Unbounded,Rubik,sans-serif;margin:26px 0 6px}
+.hero h2{font-size:clamp(26px,3.6vw,48px)}
+.pbar{padding-left:max(16px,4vw,calc((100vw - 1240px)/2 + max(16px,4vw)))}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,130px) minmax(0,1fr);grid-template-areas:"p i" "t t";padding-top:16px}.hero h2{font-size:22px}.bdw{height:380px}}
 .dd{position:relative;flex:none}.dd select{display:none}
 .ddb{border:1px solid var(--line);background-color:var(--card);border-radius:12px;min-height:44px;font-size:15px;text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .dd.open .ddb{border-color:var(--ink)}
@@ -297,19 +307,20 @@ function drawPage(){
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
-  $('pbody').innerHTML=`<div class="hero"><div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img alt="" src="${esc(h.poster)}" onerror="this.remove()">`:''}</div>
-    <div><h2>${esc(nameOf(h))}</h2><ul class="names">
+  const big=(h.poster||'').replace('/preview/','/original/');
+  $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" onerror="this.remove()">`:''}</div>
+    <div class="hi"><h2>${esc(nameOf(h))}</h2><ul class="names">
       ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}</ul>
       <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
       ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}</div>`:''}
       ${blk(sel,true)}
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-ok="${sel.id}">${L.ok}</button></div>`:''}
-    </div></div>
-    <div class="sec"><h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
+    </div>
+    <div class="ht"><h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
       <span class="nm">${esc(x.title||x.artist||'')}${x.title&&x.artist?`<small>${esc(x.artist)}</small>`:''}</span>
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
-    </div>`;
+    </div></div>`;
 }
 let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
 
