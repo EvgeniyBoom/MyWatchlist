@@ -54,7 +54,7 @@ $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.datase
 $('grid').onclick=e=>{const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
 ['q','cat'].forEach(i=>$(i).addEventListener('input',render));
 $('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);render()});
-$('add').onclick=()=>toast(t().add);
+$('add').onclick=()=>openAdd();
 $('pbody').addEventListener('click',e=>{
   const norm=(k,v)=>k==='rating'?(+v||''):v;
   const setP=(id,k,v)=>{const row=rows.find(x=>x.id==id),d={...(pend[id]||{})};if(norm(k,row[k])===norm(k,v))delete d[k];else d[k]=norm(k,v);if(Object.keys(d).length)pend[id]=d;else delete pend[id];drawPage()};
@@ -65,6 +65,7 @@ $('pbody').addEventListener('click',e=>{
   const sv=e.target.closest('[data-save]');if(sv){const id=sv.dataset.save,d=pend[id];if(!d)return;delete pend[id];editing.delete(+id);change(id,d);return}
   const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);drawPage();return}
   const o=e.target.closest('[data-ok]');if(o)change(o.dataset.ok,{note:''});
+  const at=e.target.closest('[data-addto]');if(at){openAdd(at.dataset.addto);return}
   const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();history.replaceState(null,'','#t-'+selId);drawPage()}
 });
 $('back').onclick=goList;
