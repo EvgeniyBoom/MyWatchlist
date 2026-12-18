@@ -35,7 +35,7 @@ async function runSearch(){
         PROXY ? jget(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => ({})) : {}]);
       res = d.map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
         kind:a.kind, fmt:KIND[a.kind]||'', year:(a.aired_on||'').slice(0,4), eps:a.episodes||a.episodes_aired||0,
-        img:a.image?.preview ? SHIKI + a.image.preview.replace(/\?.*$/,'') : ''}));
+        img:a.image?.preview ? SHIKI + a.image.preview.replace(/\?.*$/,'') : '', big:a.image?.original ? SHIKI + a.image.original.replace(/\?.*$/,'') : ''}));
       const have = new Set(res.map(x => x.id));
       res.forEach(x => { const h = (hk.list||[]).find(a => a.mal_id === x.id); if (h) x.ua = h.title_ua || ''; });
       (hk.list||[]).filter(a => a.mal_id && !have.has(a.mal_id)).forEach(a => res.push({src:'hikka', id:a.mal_id, ext:'mal:'+a.mal_id,
@@ -82,7 +82,7 @@ function inList(x){ return rows.filter(r => (r.ext && r.ext === x.ext) || (x.ori
 async function pickResult(i){
   const x = adds.res[i]; if (!x) return; adds.delArm = false;
   const p = {ua:'', ru:x.ru, orig:x.orig, ext:x.ext, img:x.img, fmt:x.fmt, season:'', part:'', status:'В планах', rating:'', link:adds.link, loading:true, src:x.src};
-  p.ua = x.ua || ''; if (x.src === 'hikka' && x.ru) p.ru = x.ru;
+  p.ua = x.ua || ''; p.big = x.big || ''; if (x.src === 'hikka' && x.ru) p.ru = x.ru;
   p.cat = x.src!=='tmdb' ? 'Аниме' : x.anim ? (x.olang==='ja' ? 'Аниме' : 'Мультфильмы') : x.mt==='movie' ? 'Фильмы' : 'Сериалы';
   adds.pick = p; drawAdd(); scrollTo(0,0);
   try {
@@ -205,7 +205,7 @@ async function commitAdd(){
     // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
     const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : '', fr}));
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : P.big && !/\/system\/animes\//.test(P.big) ? P.big : '', fr}));
     if (vals[0].img && !('img' in cols)) await addColumn('img');
     if (fr && !('fr' in cols)) await addColumn('fr');
     const width = Math.max(...Object.values(cols)) + 1;
@@ -221,7 +221,7 @@ $('aback').onclick = () => { if (adds.pick) { adds.pick = null; $('abody').inner
 async function commitFix(){
   const P = adds.pick, id = adds.fix, g = groups.find(x => x.rows.some(r => r.id == id)); if (!P || !g || adds.busy) return;
   adds.busy = true; $('afix').disabled = true;
-  await fixTitle(g, {ua:P.ua.trim(), ru:P.ru.trim(), orig:P.orig.trim()}, {id, ext:P.ext, img:/^(tmdb|mal):/.test(P.ext) ? P.img : ''});
+  await fixTitle(g, {ua:P.ua.trim(), ru:P.ru.trim(), orig:P.orig.trim()}, {id, ext:P.ext, img:/^(tmdb|mal):/.test(P.ext) ? P.img : P.big && !/\/system\/animes\//.test(P.big) ? P.big : ''});
   adds.busy = false; adds.fix = null; location.hash = 't-' + id;
 }
 $('abody').addEventListener('input', e => {

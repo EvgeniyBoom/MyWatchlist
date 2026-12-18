@@ -29,6 +29,23 @@ async function loadMeta(list){
   return got;
 }
 const shortName=(n,base)=>{n=String(n||'').trim();base=String(base||'').trim();if(base&&n.toLowerCase().startsWith(base.toLowerCase())){const s=n.slice(base.length).replace(/^[\s:.,\-–—!]+/,'').trim();if(s)return s}return n};
+/* newer Shikimori titles keep posters under /uploads/… instead of the usual address: look the real one up once and save it in «Постер» */
+const pmQ=new Set(),pmDone=new Set();let pmT=null;
+document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.dataset.pm)return;const id=+im.dataset.pm;im.remove();
+  const r=rows.find(x=>x.id==id);if(r&&shikiId(r)&&!pmDone.has(id)){pmQ.add(id);clearTimeout(pmT);pmT=setTimeout(posterFix,300)}},true);
+async function posterFix(){
+  const list=[...pmQ];pmQ.clear();const found=[];
+  for(const id of list){pmDone.add(id);const r=rows.find(x=>x.id==id);if(!r)continue;
+    try{const a=await jget(`${SHIKI}/api/animes/${shikiId(r)}`);const u=a.image&&(a.image.original||a.image.preview);if(u&&!/missing/.test(u)){const url=SHIKI+u.replace(/\?.*$/,'');
+      rows.filter(x=>x.ext===r.ext).forEach(x=>{if(!found.some(f=>f.id==x.id))found.push({id:x.id,url})})}}catch(e){}
+    await new Promise(res=>setTimeout(res,400))}
+  if(!found.length)return;
+  try{await loadAll();if(!('img' in cols))await addColumn('img');
+    const data=found.map(f=>{const r=rows.find(x=>x.id==f.id);return r&&{range:`'Список'!${colL(cols.img)}${r._row}`,values:[[f.url]]}}).filter(Boolean);
+    await api(`${SH}/${sid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+    await loadAll();if(cur){cur=groups.find(g=>g.k===cur.k)||null;if(cur&&!editing.size&&!nameEd)drawPage()}else if(!['pg','st','ad','lk'].some(c=>document.body.classList.contains(c)))render()}
+  catch(e){console.error(e)}
+}
 function gStatus(g){const s=g.rows.map(r=>r.status);return STATUSES.find(x=>x!=='Просмотрено'&&s.includes(x)&&x==='Смотрю')||(s.every(x=>x==='Просмотрено')?'Просмотрено':s.find(x=>x!=='Просмотрено')||s[0])}
 function gRating(g){const v=g.rows.map(r=>+r.rating).filter(Boolean);return v.length?Math.round(v.reduce((a,b)=>a+b)/v.length*10)/10:0}
 function gChanged(g){return Math.max(...g.rows.map(r=>r.t||0))}
@@ -63,7 +80,7 @@ function render(){
     const score=rs.length?`<span class="score">★ ${lo===hi?hi:lo+'–'+hi}${rs.length<n?` <small>(${rs.length}/${n})</small>`:''}</span>`:st==='В планах'?'':`<span class="score none">${L.noR}</span>`;
     const stTxt=n>1&&st!=='Просмотрено'&&done?`${L.st[st]} · ${done} ${L.of} ${n}`:L.st[st]||st;
     return `<button class="c" data-k="${esc(g.k)}">
-      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" onerror="this.remove()">`:''}
+      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" data-pm="${h.id}">`:''}
       ${rs.length?`<span class="rt">★ ${lo===hi?hi:lo+'–'+hi}</span>`:''}${g.rows.some(isCheck)?'<span class="ck"></span>':''}</div>
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
@@ -115,7 +132,7 @@ function drawPage(){
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
   const sm=meta[shikiId(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
   const big=(sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
-  $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" onerror="this.remove()">`:''}</div>
+  $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
       :`<ul class="names">
