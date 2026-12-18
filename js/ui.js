@@ -28,17 +28,43 @@ async function loadMeta(list){
   }
   return got;
 }
+/* TMDB keeps a poster, name and episode count for every season of a series */
+const tvKey=r=>{const m=/^tmdb:tv:(\d+)$/.exec(r.ext||'');return m&&r.season?`tv:${m[1]}:${r.season}`:''};
+const mkey=r=>shikiId(r)||tvKey(r);
+async function loadTv(list){
+  let got=0;
+  for(const r of list){const k=tvKey(r);if(metaQ.has(k))continue;metaQ.add(k);
+    try{const [,id,n]=k.split(':');const a=await jget(`${PROXY}/tmdb/tv/${id}/season/${n}?language=${tmdbLang()}`);
+      const m=store.get('meta',{});m[k]={n:a.name||'',y:(a.air_date||'').slice(0,4),e:(a.episodes||[]).length,d:Date.parse(a.air_date||'')/1000||0,p:a.poster_path?'https://image.tmdb.org/t/p/w342'+a.poster_path:''};store.set('meta',m);got++}
+    catch(e){}
+  }
+  return got;
+}
 const shortName=(n,base)=>{n=String(n||'').trim();base=String(base||'').trim();if(base&&n.toLowerCase().startsWith(base.toLowerCase())){const s=n.slice(base.length).replace(/^[\s:.,\-–—!]+/,'').trim();if(s)return s}return n};
 /* newer Shikimori titles keep posters under /uploads/… instead of the usual address: look the real one up once and save it in «Постер» */
 const pmQ=new Set(),pmDone=new Set();let pmT=null;
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.dataset.pm)return;const id=+im.dataset.pm;im.remove();
   const r=rows.find(x=>x.id==id);if(r&&shikiId(r)&&!pmDone.has(id)){pmQ.add(id);clearTimeout(pmT);pmT=setTimeout(posterFix,300)}},true);
+const wait=ms=>new Promise(res=>setTimeout(res,ms));
+async function posterOne(r){
+  const sid0=shikiId(r);
+  for(let i=0;i<3;i++){
+    try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);const u=a.image&&(a.image.original||a.image.preview);return u&&!/missing/.test(u)?SHIKI+u.replace(/\?.*$/,''):''}
+    catch(e){if(e.message==='404')break;await wait(2500)} // 429: Shikimori asks to slow down
+  }
+  /* removed from Shikimori: Hikka has the same title under the same (MyAnimeList) number */
+  if(!PROXY)return null;
+  try{const h=await jget(`${PROXY}/hikka/search?q=${enc(r.orig||r.ua||r.ru)}`);const m=(h.list||[]).find(a=>a.mal_id===sid0);return m&&m.image||''}catch(e){return null}
+}
 async function posterFix(){
   const list=[...pmQ];pmQ.clear();const found=[];
   for(const id of list){pmDone.add(id);const r=rows.find(x=>x.id==id);if(!r)continue;
-    try{const a=await jget(`${SHIKI}/api/animes/${shikiId(r)}`);const u=a.image&&(a.image.original||a.image.preview);if(u&&!/missing/.test(u)){const url=SHIKI+u.replace(/\?.*$/,'');
-      rows.filter(x=>x.ext===r.ext).forEach(x=>{if(!found.some(f=>f.id==x.id))found.push({id:x.id,url})})}}catch(e){}
-    await new Promise(res=>setTimeout(res,400))}
+    const url=await posterOne(r);if(url===null){pmDone.delete(id);continue}
+    if(url)rows.filter(x=>x.ext===r.ext).forEach(x=>{if(!found.some(f=>f.id==x.id))found.push({id:x.id,url})});
+    await wait(400)}
+  savePosters(found);
+}
+async function savePosters(found){
   if(!found.length)return;
   try{await loadAll();if(!('img' in cols))await addColumn('img');
     const data=found.map(f=>{const r=rows.find(x=>x.id==f.id);return r&&{range:`'Список'!${colL(cols.img)}${r._row}`,values:[[f.url]]}}).filter(Boolean);
@@ -130,8 +156,8 @@ function drawPage(){
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
-  const sm=meta[shikiId(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
-  const big=(sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
+  const sm=meta[mkey(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
+  const big=((sm&&sm.p)||sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
@@ -149,6 +175,10 @@ function drawPage(){
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
     </div></div>`;
   /* fetch own data of this title's entries once, then redraw (order, names, episodes) */
+  const tvNeed=PROXY?g.rows.filter(r=>tvKey(r)&&!meta[tvKey(r)]&&!metaQ.has(tvKey(r))):[];
+  if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
+    const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
+    if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
   const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined)&&!metaQ.has(i));
   if(n>1&&new Set(g.rows.map(shikiId)).size>1&&need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
 }
