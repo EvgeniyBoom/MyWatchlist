@@ -4,8 +4,8 @@
 const CLIENT_ID='342966418602-qcpv063h6ksjeskm39pml8iaghsc20kg.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
 const SH='https://sheets.googleapis.com/v4/spreadsheets',DR='https://www.googleapis.com/drive/v3';
-const LIST_H=['ID','Название (укр)','Название (рус)','Оригинальное название','Сезон','Часть','Формат','Категория','Статус','Оценка','Дата изменения','Заметка','ID в базе','Постер'];
-const LIST_K=['id','ua','ru','orig','season','part','fmt','cat','status','rating','changed','note','ext','img'];
+const LIST_H=['ID','Название (укр)','Название (рус)','Оригинальное название','Сезон','Часть','Формат','Категория','Статус','Оценка','Дата изменения','Заметка','ID в базе','Постер','Франшиза'];
+const LIST_K=['id','ua','ru','orig','season','part','fmt','cat','status','rating','changed','note','ext','img','fr'];
 const TR_H=['ID тайтла','Тип','Номер','Исполнитель','Название','Ссылка'],TR_K=['tid','type','num','artist','title','link'];
 const REF=[['Статус','Формат','Категория','Тип трека'],['Смотрю','Сериал','Аниме','OP'],['Просмотрено','Фильм','Фильмы','ED'],['В планах','OVA','Сериалы','OST'],['Отложено','ONA','Мультфильмы',''],['Брошено','Спешл','','']];
 let tok=store.get('tok',null),sid=store.get('sid',null),cols={},tc=null,authWait=null,me=null;
@@ -67,7 +67,7 @@ async function loadAll(){
   const [lv,tv]=r.valueRanges.map(x=>x.values||[]);
   const hd=(lv[0]||[]).map(x=>String(x).trim());cols={};LIST_H.forEach((h,i)=>{const j=hd.indexOf(h);if(j>=0)cols[LIST_K[i]]=j});
   rows=lv.slice(1).map((v,i)=>{const r={_row:i+2};LIST_K.forEach(k=>{r[k]=k in cols?(v[cols[k]]??''):''});
-      ['ua','ru','orig','note','ext','status','fmt','cat','part'].forEach(k=>r[k]=String(r[k]).trim());
+      ['ua','ru','orig','note','ext','status','fmt','cat','part','fr'].forEach(k=>r[k]=String(r[k]).trim());
       r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=String(r.img||'').trim()||posterOf(r.ext);return r})
     .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
   const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});

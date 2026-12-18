@@ -158,10 +158,12 @@ async function commitAdd(){
   try {
     const seasons = parseSeasons(P.season); if (!seasons) { toast(t().badSeason, 3000); adds.busy = false; $('ago').disabled = false; return; }
     let next = Math.max(0, ...rows.map(r => +r.id || 0)) + 1; const first = next;
-    const ext = P.link ? (groups.find(g => g.k === P.link)?.head.ext || P.ext) : P.ext;
+    // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
+    const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^tmdb:/.test(P.ext)||P.link&&P.ext!==ext ? P.img : ''}));
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^tmdb:/.test(ext) || !ext ? (P.img || '') : '', fr}));
     if (vals[0].img && !('img' in cols)) await addColumn('img');
+    if (fr && !('fr' in cols)) await addColumn('fr');
     const width = Math.max(...Object.values(cols)) + 1;
     const out = vals.map(val => { const row = Array(width).fill(''); Object.keys(val).forEach(k => { if (k in cols) row[cols[k]] = val[k]; }); return row; });
     await api(`${SH}/${sid}/values/${enc("'Список'!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {method:'POST', body:JSON.stringify({values:out})});

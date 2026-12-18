@@ -2,14 +2,33 @@
 'use strict';
 function build(){
   const m=new Map();
-  rows.forEach(r=>{const k=r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
+  rows.forEach(r=>{const k=r.fr||r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
   groups=[...m.values()];
+  const meta=store.get('meta',{});
   groups.forEach(g=>{
     g.rows.sort((a,b)=>a.id-b.id);
+    /* once every entry has its own Shikimori ID with a known date, order them by release date */
+    const ids=g.rows.map(r=>shikiId(r));
+    if(g.rows.length>1&&ids.every(i=>i&&meta[i]&&meta[i].d)&&new Set(ids).size===ids.length)g.rows.sort((a,b)=>meta[shikiId(a)].d-meta[shikiId(b)].d||a.id-b.id);
     const fc={},fn={};g.rows.forEach(r=>{if(!r.season)fc[r.fmt]=(fc[r.fmt]||0)+1});g.rows.forEach(r=>{if(!r.season&&fc[r.fmt]>1)r._n=fn[r.fmt]=(fn[r.fmt]||0)+1;else delete r._n});
     g.head=g.rows[0];
   });
 }
+const shikiId=r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m?+m[1]:0};
+/* own name, date and episodes of one entry, cached on this device */
+const metaQ=new Set();
+async function loadMeta(list){
+  const meta=store.get('meta',{});let got=0;
+  for(const id of list){
+    if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined))continue;metaQ.add(id);
+    try{const a=await jget(`${SHIKI}/api/animes/${id}`);const d=Date.parse(a.aired_on||'')/1000||meta[id]?.d||0;
+      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status};store.set('meta',m);got++}
+    catch(e){metaQ.delete(id);break}
+    await new Promise(r=>setTimeout(r,400));
+  }
+  return got;
+}
+const shortName=(n,base)=>{n=String(n||'').trim();base=String(base||'').trim();if(base&&n.toLowerCase().startsWith(base.toLowerCase())){const s=n.slice(base.length).replace(/^[\s:.,\-–—!]+/,'').trim();if(s)return s}return n};
 function gStatus(g){const s=g.rows.map(r=>r.status);return STATUSES.find(x=>x!=='Просмотрено'&&s.includes(x)&&x==='Смотрю')||(s.every(x=>x==='Просмотрено')?'Просмотрено':s.find(x=>x!=='Просмотрено')||s[0])}
 function gRating(g){const v=g.rows.map(r=>+r.rating).filter(Boolean);return v.length?Math.round(v.reduce((a,b)=>a+b)/v.length*10)/10:0}
 function gChanged(g){return Math.max(...g.rows.map(r=>r.t||0))}
@@ -56,9 +75,9 @@ let listY=0;
 function goList(){location.hash='list';if(location.hash!=='#list')route();else setTimeout(()=>{if(document.body.classList.contains('pg')||document.body.classList.contains('st'))route()},50)}
 function route(){
   const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();
-  const st=location.hash==='#prefs',ad=location.hash==='#add';const was=['pg','st','ad'].some(c=>document.body.classList.contains(c));if(!was&&(cur||st||ad))listY=scrollY;
-  document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);document.body.classList.toggle('ad',ad);
-  if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else if(ad){drawAdd();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
+  const st=location.hash==='#prefs',ad=location.hash==='#add',lkp=location.hash==='#link';const was=['pg','st','ad','lk'].some(c=>document.body.classList.contains(c));if(!was&&(cur||st||ad||lkp))listY=scrollY;
+  document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);document.body.classList.toggle('ad',ad);document.body.classList.toggle('lk',lkp);
+  if(cur){drawPage();scrollTo(0,0)}else if(st){drawPrefs();scrollTo(0,0)}else if(ad){drawAdd();scrollTo(0,0)}else if(lkp){drawLink();scrollTo(0,0)}else{render();if(was)scrollTo(0,listY)}
 }
 function drawPrefs(){
   const L=t();$('pback').innerHTML=BK+esc(L.back);
@@ -69,13 +88,16 @@ function drawPrefs(){
     <div class="fld"><label for="s-wd">${L.pageW}</label><select id="s-wd">${['c','w'].map(k=>`<option value="${k}" ${k===(wide?'w':'c')?'selected':''}>${L.widths[k]}</option>`).join('')}</select></div>
     <div class="later"><h3>${L.acc}</h3>${me?`<p>${L.signedAs} <b>${esc(me.emailAddress||me.displayName||'')}</b></p>`:''}
     <div class="acts"><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(sid||'')}" target="_blank" rel="noopener">${L.openSheet} ↗</a><button class="btn" id="s-reload">${L.reload}</button><button class="btn" id="s-out">${L.signout}</button></div>
+    <h3>${L.lkTitle}</h3><p>${L.lkPref}</p><div class="acts"><a class="btn" href="#link">${L.lkOpen}</a></div>
     <h3>${L.imp}</h3><p>${L.impHint}</p>
     <h3>${L.srcH}</h3><p>${L.srcT} <a href="https://shikimori.one" target="_blank" rel="noopener">Shikimori</a>, <a href="https://hikka.io" target="_blank" rel="noopener">Hikka</a>, <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p><p class="tmdb"><a href="https://www.themoviedb.org" target="_blank" rel="noopener" aria-label="TMDB"><svg viewBox="0 0 120 16" width="96" height="13" aria-hidden="true"><defs><linearGradient id="tg"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><rect width="120" height="16" rx="8" fill="url(#tg)"/><text x="60" y="12" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="11" fill="#0d253f">TMDB</text></svg></a> This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div></div>`;
   dd($('s-ui'));dd($('s-sz'));dd($('s-wd'));dd($('s-nl'));
 }
 function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
-  const lab=r=>r.season?`${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'');
+  const meta=store.get('meta',{}),hm=meta[shikiId(h)];
+  const lab=r=>{if(r.season)return `${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`;const m=meta[shikiId(r)],sn=m&&shortName(m.n,hm?hm.n:h.ru);
+    return sn&&sn.length<=36&&shikiId(r)!==shikiId(h)?sn:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'')};
   const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
   const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
@@ -91,11 +113,13 @@ function drawPage(){
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
-  const big=(h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
+  const sm=meta[shikiId(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
+  const big=(sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" onerror="this.remove()">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2><ul class="names">
       ${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<li>${l}: <b>${esc(h[k]||'—')}</b></li>`).join('')}</ul>
       <p class="note" style="margin:0 0 10px">${esc([L.cat[sel.cat||h.cat]||sel.cat||h.cat,L.fmt[sel.fmt]||sel.fmt].filter(Boolean).join(' · '))}</p>
+      ${own?`<p class="own"><b>${esc(own)}</b></p>`:''}
       ${n>1?`<div class="sl" role="tablist">${g.rows.map(r=>`<button role="tab" aria-selected="${r===sel}" class="${r===sel?'on':''}" data-sel="${r.id}" style="--sc:${SC[r.status]||'#999'}">${esc(lab(r))}${isCheck(r)?'<span class="ckd"></span>':''}</button>`).join('')}<button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`:`<div class="sl"><button class="addto" data-addto="${esc(g.k)}">+ ${L.addSeason}</button></div>`}
       ${blk(sel,true)}
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-ok="${sel.id}">${L.ok}</button></div>`:''}
@@ -105,6 +129,9 @@ function drawPage(){
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
     </div></div>`;
+  /* fetch own data of this title's entries once, then redraw (order, names, episodes) */
+  const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined)&&!metaQ.has(i));
+  if(n>1&&new Set(g.rows.map(shikiId)).size>1&&need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
 }
 let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
 
