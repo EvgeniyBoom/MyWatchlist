@@ -233,7 +233,8 @@ function build(){
   rows.forEach(r=>{const k=r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
   groups=[...m.values()];
   groups.forEach(g=>{
-    g.rows.sort((a,b)=>(+a.season||99)-(+b.season||99)||(+a.part||0)-(+b.part||0)||a.id-b.id);
+    g.rows.sort((a,b)=>a.id-b.id);
+    const fc={},fn={};g.rows.forEach(r=>{if(!r.season)fc[r.fmt]=(fc[r.fmt]||0)+1});g.rows.forEach(r=>{if(!r.season&&fc[r.fmt]>1)r._n=fn[r.fmt]=(fn[r.fmt]||0)+1;else delete r._n});
     g.head=g.rows[0];
   });
 }
@@ -301,7 +302,7 @@ function drawPrefs(){
 }
 function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);
-  const lab=r=>r.season?`${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`:(L.fmt[r.fmt]||r.fmt||'—');
+  const lab=r=>r.season?`${L.season} ${r.season}${r.part?', '+L.part+' '+r.part:''}`:(L.fmt[r.fmt]||r.fmt||'—')+(r._n?' '+r._n:'');
   const rs=g.rows.map(r=>+r.rating).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,b)=>a+b)/rs.length*10)/10:0;
   const sel=g.rows.find(r=>r.id==selId)||g.rows[0],tr=tracks.filter(x=>x.tid==sel.id);
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
