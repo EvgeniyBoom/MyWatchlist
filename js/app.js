@@ -66,8 +66,13 @@ $('pbody').addEventListener('click',e=>{
   const cc=e.target.closest('[data-cancel]');if(cc){delete pend[cc.dataset.cancel];editing.delete(+cc.dataset.cancel);delArm=null;drawPage();return}
   const dl=e.target.closest('[data-del]');if(dl){const id=+dl.dataset.del;if(delArm!==id){delArm=id;drawPage();return}delArm=null;removeRow(id);return}
   const o=e.target.closest('[data-ok]');if(o)change(o.dataset.ok,{note:''});
+  const fd=e.target.closest('[data-find]');if(fd){openAdd(null,+fd.dataset.find);return}
+  if(e.target.closest('[data-ned]')){nameEd=true;drawPage();setTimeout(()=>$('n-ua')?.focus(),30);return}
+  if(e.target.closest('[data-ncancel]')){nameEd=false;drawPage();return}
+  if(e.target.closest('[data-nsave]')){const nm={ua:$('n-ua').value.trim(),ru:$('n-ru').value.trim(),orig:$('n-orig').value.trim()};if(!nm.ua&&!nm.ru&&!nm.orig){toast(t().manualHint,3000);return}
+    const g=cur,id=selId;nameEd=false;fixTitle(g,nm).then(()=>{cur=groups.find(x=>x.rows.some(r=>r.id==id))||null;if(cur&&location.hash==='#t-'+id)drawPage()});return}
   const at=e.target.closest('[data-addto]');if(at){openAdd(at.dataset.addto);return}
-  const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();history.replaceState(null,'','#t-'+selId);drawPage()}
+  const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();nameEd=false;history.replaceState(null,'','#t-'+selId);drawPage()}
 });
 $('back').onclick=goList;
 addEventListener('hashchange',route);

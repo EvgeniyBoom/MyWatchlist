@@ -103,6 +103,28 @@ function saveRow(id){
     toast(t().saved);
   }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});
 }
+/* write fields of several entries at once: [{id, patch}]; rows are looked up again right before writing */
+function writeRows(list){
+  saveQ=saveQ.then(async()=>{
+    await loadAll();
+    for(const k of ['img','fr'])if(list.some(x=>x.patch[k])&&!(k in cols))await addColumn(k);
+    const data=[];
+    list.forEach(({id,patch})=>{const r=rows.find(x=>x.id==id);if(!r)return;
+      Object.entries({...patch,changed:fmtDt(Date.now())}).forEach(([k,v])=>{if(k in cols)data.push({range:`'Список'!${colL(cols[k])}${r._row}`,values:[[v]]})})});
+    if(data.length)await api(`${SH}/${sid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+    await loadAll();renderTabs();toast(t().fixed);
+  }).catch(e=>{console.error(e);toast(t().saveErr,4000);refresh()});
+  return saveQ;
+}
+/* the same names for every entry of a title; clears the «проверить» mark; optional new ID / poster for one entry */
+function fixTitle(g,nm,one){
+  const nk=/^(shiki|tmdb):/.test(g.k)&&!(one&&g.k===rows.find(r=>r.id==one.id)?.ext&&one.ext)?g.k:(one&&one.ext)||g.k;
+  const list=g.rows.map(r=>{const p={ua:nm.ua,ru:nm.ru,orig:nm.orig};if(isCheck(r))p.note='';
+    if(g.rows.length>1&&r.fr!==nk)p.fr=nk;
+    if(one&&r.id==one.id){p.ext=one.ext;if(one.img||'img' in cols)p.img=one.img||''}
+    return {id:r.id,patch:p}});
+  return writeRows(list);
+}
 function change(id,patch){
   const r=rows.find(x=>x.id==id);Object.assign(r,patch,{t:Date.now()});
   if(cur)drawPage();renderTabs();render();saveRow(id);

@@ -174,3 +174,7 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 #lbody .cfm{position:sticky;bottom:10px;margin-top:18px}
 .own{margin:0 0 10px;font-size:14px;color:var(--mute)}.own b{color:var(--ink);font-weight:500}
 .cfm a.btn,#lbody a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}#lbody a.btn.p{color:var(--bg)}
+
+.ned{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;padding:0}
+.nedit{display:grid;gap:8px;margin:0 0 14px;max-width:620px}.nedit .fld{margin:0}.nedit .cfm{margin-top:4px}
+.warnbox .btn{margin-right:4px}

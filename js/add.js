@@ -9,8 +9,10 @@ const normT = s => String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 let adds = {src:'anime', q:'', res:[], busy:false, err:'', pick:null, link:null};
 let addTimer = null, addSeq = 0;
 
-function openAdd(linkK){
-  adds = {src:'anime', q:'', res:[], busy:false, err:'', pick:null, link:linkK||null};
+function openAdd(linkK, fixId){
+  adds = {src:'anime', q:'', res:[], busy:false, err:'', pick:null, link:linkK||null, fix:fixId||null};
+  const fr = fixId && rows.find(r => r.id == fixId);
+  if (fr) { adds.link = null; adds.q = fr.orig || fr.ru || fr.ua; adds.src = /^tmdb:/.test(fr.ext) || fr.cat !== 'Аниме' ? 'tmdb' : 'anime'; location.hash = 'add'; runSearch(); return; }
   const g = linkK && groups.find(x=>x.k===linkK);
   if (g) { adds.q = g.head.orig || g.head.ru || g.head.ua; adds.src = /^tmdb:/.test(g.head.ext) ? 'tmdb' : g.head.cat==='Аниме' ? 'anime' : 'tmdb'; }
   location.hash = 'add';
@@ -60,7 +62,7 @@ async function pickResult(i){
     if (x.src === 'shiki') {
       const tasks = [];
       if (PROXY) tasks.push(jget(`${PROXY}/hikka/search?q=${enc(x.orig)}`).then(h => { const m = (h.list||[]).find(a => a.mal_id === x.id); if (m) p.ua = m.title_ua || ''; }).catch(()=>{}));
-      if (!p.link) tasks.push(jget(`${SHIKI}/api/animes/${x.id}/franchise`).then(f => {
+      if (!p.link && !adds.fix) tasks.push(jget(`${SHIKI}/api/animes/${x.id}/franchise`).then(f => {
         const ids = new Set((f.nodes||[]).map(n => 'shiki:'+n.id));
         const g = groups.find(g => g.rows.some(r => ids.has(r.ext)));
         if (g) p.link = g.k;
@@ -72,6 +74,7 @@ async function pickResult(i){
       if (x.mt === 'tv') p.nseasons = ru.number_of_seasons || uk.number_of_seasons || 0;
     }
   } catch (e) {}
+  if (adds.fix) { const fx = rows.find(r => r.id == adds.fix); if (fx) ['ua','ru','orig'].forEach(k => { if (!p[k]) p[k] = fx[k] || ''; }); p.loading = false; if (adds.pick === p) drawAdd(); return; }
   if (p.link) applyLink(p);
   else if (x.kind === 'tv' || x.mt === 'tv') p.season = 1;
   p.dups = inList({ext:p.ext, orig:p.orig, season:p.season});
@@ -97,10 +100,10 @@ function manualAdd(){
 function drawAdd(keepFocus){
   const L = t(), A = adds, P = A.pick;
   $('aback').innerHTML = BK + esc(P ? L.toResults : L.back);
-  const lg = A.link && groups.find(g => g.k === A.link);
+  const lg = A.link && groups.find(g => g.k === A.link), fx = A.fix && rows.find(r => r.id == A.fix);
   if (!P) {
     const box = $('abody').querySelector('#aq');
-    const html = `<div class="set"><h2>${L.addTitle}</h2>${lg ? `<p class="note">${L.addTo}: <b>${esc(nameOf(lg.head))}</b></p>` : ''}
+    const html = `<div class="set"><h2>${fx ? L.fixTitle : L.addTitle}</h2>${fx ? `<p class="note">${L.fixFor}: <b>${esc(nameOf(fx))}</b></p>` : ''}${lg ? `<p class="note">${L.addTo}: <b>${esc(nameOf(lg.head))}</b></p>` : ''}
       <div class="asrc seg">${[['anime',L.srcAnime],['tmdb',L.srcTmdb]].map(([k,l]) => `<button data-src="${k}" class="${A.src===k?'on':''}">${l}</button>`).join('')}</div>
       <input id="aq" type="search" autocomplete="off" placeholder="${esc(L.addPh)}" value="${esc(A.q)}">
       <div id="ares"></div></div>`;
@@ -113,9 +116,19 @@ function drawAdd(keepFocus){
           <span class="at"><b>${esc(x.src==='shiki' ? (names==='orig' ? x.orig : x.ru || x.orig) : (x.title || x.orig))}</b>
           <small>${esc([x.src==='shiki' ? (names==='orig' ? x.ru : x.orig) : x.orig !== x.title ? x.orig : '', L.fmt[x.fmt]||x.fmt, x.year, x.eps ? x.eps + ' ' + L.eps : ''].filter(Boolean).join(' · '))}</small></span>
           ${d ? `<span class="dupb">${L.inList}</span>` : ''}</button>`; }).join('') : `<p class="note">${L.nothing}</p>`) +
-      `<button class="lnk" id="amanual">${L.manual}</button>`;
+      (fx ? '' : `<button class="lnk" id="amanual">${L.manual}</button>`);
     $('ares').innerHTML = res;
     if (!keepFocus && !box) setTimeout(() => $('aq')?.focus(), 30);
+    return;
+  }
+  if (fx) {
+    const inp = (k, lab) => `<div class="fld"><label for="f-${k}">${lab}</label><input id="f-${k}" data-f="${k}" value="${esc(P[k])}"></div>`;
+    $('abody').innerHTML = `<div class="addf">
+      <div class="ph">${P.img ? `<img alt="" src="${esc(P.img)}" onerror="this.remove()">` : ''}<i>${esc((P.ru||P.orig||P.ua||'?').slice(0,1))}</i></div>
+      <div class="set"><h2>${esc(P.ru || P.orig || P.ua)}</h2>${P.loading ? `<p class="note">${L.loadingNames}</p>` : ''}
+      <div class="frow">${inp('ua', L.lua)}${inp('ru', L.lru)}${inp('orig', L.lor)}</div>
+      <div class="cfm"><span>${L.fixHint}</span><button class="btn p" id="afix" ${P.loading||!(P.ua||P.ru||P.orig)?'disabled':''}>${L.save}</button><button class="btn" id="acancel">${L.cancel}</button></div>
+      </div></div>`;
     return;
   }
   const g = P.link && groups.find(x => x.k === P.link);
@@ -173,10 +186,16 @@ async function commitAdd(){
   } catch (e) { console.error(e); adds.busy = false; toast(t().saveErr, 4000); drawAdd(); }
 }
 
-$('aback').onclick = () => { if (adds.pick) { adds.pick = null; $('abody').innerHTML = ''; drawAdd(); } else goList(); };
+$('aback').onclick = () => { if (adds.pick) { adds.pick = null; $('abody').innerHTML = ''; drawAdd(); } else if (adds.fix) location.hash = 't-' + adds.fix; else goList(); };
+async function commitFix(){
+  const P = adds.pick, id = adds.fix, g = groups.find(x => x.rows.some(r => r.id == id)); if (!P || !g || adds.busy) return;
+  adds.busy = true; $('afix').disabled = true;
+  await fixTitle(g, {ua:P.ua.trim(), ru:P.ru.trim(), orig:P.orig.trim()}, {id, ext:P.ext, img:/^tmdb:/.test(P.ext) ? P.img : ''});
+  adds.busy = false; adds.fix = null; location.hash = 't-' + id;
+}
 $('abody').addEventListener('input', e => {
   if (e.target.id === 'aq') { adds.q = e.target.value; clearTimeout(addTimer); addTimer = setTimeout(runSearch, 350); return; }
-  const f = e.target.dataset.f; if (f && adds.pick) { adds.pick[f] = e.target.value; if (f==='orig'||f==='ru'||f==='ua') $('ago').disabled = !(adds.pick.ua||adds.pick.ru||adds.pick.orig); }
+  const f = e.target.dataset.f; if (f && adds.pick) { adds.pick[f] = e.target.value; if (f==='orig'||f==='ru'||f==='ua') ($('ago')||$('afix')).disabled = !(adds.pick.ua||adds.pick.ru||adds.pick.orig); }
 });
 $('abody').addEventListener('change', e => { const f = e.target.dataset.f; if (f && adds.pick) adds.pick[f] = e.target.value; });
 $('abody').addEventListener('click', e => {
@@ -188,5 +207,6 @@ $('abody').addEventListener('click', e => {
   if (e.target.id === 'aunlink') { unLink(adds.pick); drawAdd(); return; }
   if (e.target.id === 'aall') { adds.pick.season = '1-' + adds.pick.nseasons; drawAdd(); return; }
   if (e.target.id === 'ago') { commitAdd(); return; }
+  if (e.target.id === 'afix') { commitFix(); return; }
   if (e.target.id === 'acancel') { adds.pick = null; $('abody').innerHTML = ''; drawAdd(); }
 });
