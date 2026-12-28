@@ -18,11 +18,25 @@ async function signIn(){
   return new Promise((res,rej)=>{
     tc=tc||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});
     tc.callback=r=>{if(r.error)return rej(r);if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return rej({error:'scope'});
-      tok={v:r.access_token,exp:Date.now()+(r.expires_in-120)*1000};store.set('tok',tok);store.set('signed',1);res()};
+      tokSave(r);res()};
     tc.error_callback=e=>rej(e);
-    tc.requestAccessToken({prompt:store.get('signed',0)?'':'consent'});
+    tc.requestAccessToken({prompt:store.get('signed',0)?'':'consent',...(me&&me.emailAddress?{login_hint:me.emailAddress}:{})});
   });
 }
+/* Google gives a browser app a token for one hour only, with no silent refresh.
+   So while the person is using the site, the token is renewed on one of their clicks shortly before it runs out:
+   Google opens and closes its window by itself, and the «session expired» screen is not needed */
+const RENEW_MS=10*60e3;let renewing=false;
+function tokSave(r){tok={v:r.access_token,exp:Date.now()+(r.expires_in-120)*1000};store.set('tok',tok);store.set('signed',1)}
+document.addEventListener('click',()=>{
+  if(renewing||!tok||!store.get('signed',0)||!window.google?.accounts?.oauth2)return;
+  const left=tok.exp-Date.now();if(left>RENEW_MS||left<=0)return;
+  renewing=true;
+  const c=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,
+    callback:r=>{renewing=false;if(!r.error&&google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))tokSave(r)},
+    error_callback:()=>{renewing=false}});
+  c.requestAccessToken({prompt:'',...(me&&me.emailAddress?{login_hint:me.emailAddress}:{})});
+},true);
 function needAuth(){
   if(!authWait)authWait=new Promise(res=>{const b=$('reauth');b.classList.add('on');
     $('reauth-b').onclick=()=>signIn().then(()=>{b.classList.remove('on');authWait=null;res()}).catch(()=>toast(t().authFail))});
