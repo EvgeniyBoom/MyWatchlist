@@ -168,7 +168,7 @@ function openCard(k){const g=groups.find(g=>g.k===k);if(g)location.hash='t-'+pic
 let listY=0;
 function goList(){location.hash='list';if(location.hash!=='#list')route();else setTimeout(()=>{if(document.body.classList.contains('pg')||document.body.classList.contains('st'))route()},50)}
 function route(){
-  document.querySelectorAll('video').forEach(v=>v.pause());if(typeof trPlay!=='undefined'){trPlay='';trEd=null;trFail.forEach(id=>trTried.delete(id));trFail.clear()} // leaving a page stops its video
+  if(typeof trEd!=='undefined'){trEd=null;trFail.forEach(id=>trTried.delete(id));trFail.clear()}
   const m=location.hash.match(/^#t-(\d+)$/);cur=m&&groups.find(g=>g.rows.some(r=>r.id==m[1]));selId=cur?+m[1]:null;pend={};editing=new Set();nameEd=false;pp=null;
   const st=location.hash==='#prefs',ad=location.hash==='#add',lkp=location.hash==='#link';const was=['pg','st','ad','lk'].some(c=>document.body.classList.contains(c));if(!was&&(cur||st||ad||lkp))listY=scrollY;
   document.body.classList.toggle('pg',!!cur);document.body.classList.toggle('st',st);document.body.classList.toggle('ad',ad);document.body.classList.toggle('lk',lkp);
@@ -237,7 +237,6 @@ function drawPage(){
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-find="${sel.id}">${L.find}</button> <button class="btn" data-ned="1">${L.fixMan}</button></div>`:''}
     </div>
     ${trBlock(sel)}</div>`;
-  trVol();
   /* fetch own data of this title's entries once, then redraw (order, names, episodes) */
   const tvNeed=PROXY?g.rows.filter(r=>tvKey(r)&&!meta[tvKey(r)]&&!metaQ.has(tvKey(r))):[];
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
