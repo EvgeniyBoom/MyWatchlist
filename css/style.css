@@ -219,6 +219,7 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 /* note: a few words for yourself */
 textarea.nt{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:15px;line-height:1.4;resize:vertical;min-height:64px;margin-bottom:14px}
 textarea.nt:focus{outline:none;border-color:var(--acc)}
-.memo{margin:14px 0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,var(--card));border-left:3px solid var(--acc)}
-.memo span{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
+.memo{margin:14px 0;padding:12px 14px;border-radius:14px;background:var(--chip);border:1px solid var(--line)}
+.memo span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:4px}
+.memo span svg{flex:none}
 .memo p{margin:0;font-size:15px;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
