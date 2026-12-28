@@ -85,7 +85,7 @@ function gChanged(g){return Math.max(...g.rows.map(r=>r.t||0))}
 function renderChrome(){
   document.documentElement.lang=lang==='uk'?'uk':lang;
   $('t-title').innerHTML=t().title;$('reauth-t').textContent=t().reauth;$('reauth-b').textContent=t().cont;$('q').placeholder=t().search;
-  $('t-demo').textContent=t().demo;
+  $('t-demo').textContent=t().demo;$('add-t').textContent=t().addBtn;$('add').setAttribute('aria-label',t().addBtn);
   const cv=$('cat').value;
   $('cat').innerHTML=`<option value="">${t().allcat}</option>`+Object.keys(t().cat).map(c=>`<option value="${c}">${t().cat[c]}</option>`).join('');$('cat').value=cv;
   const sv=$('sort').value||store.get('sort','recent');
