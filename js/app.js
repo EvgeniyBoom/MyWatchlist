@@ -15,7 +15,7 @@ async function start(){
   try{
     gate('loading');
     if(!await findSheet()){gate('nosheet');return}
-    await loadAll();
+    const [,hadPrefs]=await Promise.all([loadAll(),loadPrefs()]);if(hadPrefs===false)savePrefs();
     if(!groups.some(g=>g.rows.some(r=>r.status===tab))&&tab!=='all'&&tab!=='check')tab='all';
     gate(null);renderChrome();renderTabs();route();
     api(`${DR}/about?fields=user(displayName,emailAddress)`).then(a=>{me=a.user}).catch(()=>{});
@@ -44,7 +44,7 @@ $('sbody').addEventListener('change',e=>{
   if(e.target.id==='s-nl'){names=e.target.value;store.set('names',names)}
   if(e.target.id==='s-sz'){gsize=e.target.value;store.set('size',gsize);applyLayout()}
   if(e.target.id==='s-wd'){wide=e.target.value==='w';store.set('wide',wide);applyLayout()}
-  renderChrome();renderTabs();drawPrefs();toast(t().prefSaved);
+  renderChrome();renderTabs();drawPrefs();savePrefs();toast(t().prefSaved);
 });
 $('sbody').addEventListener('click',async e=>{
   if(e.target.id==='s-out')signOut();
@@ -53,7 +53,7 @@ $('sbody').addEventListener('click',async e=>{
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);renderTabs();render()};
 $('grid').onclick=e=>{const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
 ['q','cat'].forEach(i=>$(i).addEventListener('input',render));
-$('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);render()});
+$('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);savePrefs();render()});
 $('add').onclick=()=>openAdd();
 $('pbody').addEventListener('click',e=>{
   const norm=(k,v)=>k==='rating'?(+v||''):v;
