@@ -19,3 +19,12 @@ test('a single title shows its episodes and gets genres and release date saved',
   expect(JSON.stringify(st.writes)).toContain('2024-10-05');
   await expect(page.locator('.gnr')).toContainText('Comedy');
 });
+
+test('genres come from GraphQL when the REST API has none yet',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77',{date:''})]});
+  await page.route(/shikimori\.io\/api\/animes\/77$/,r=>r.fulfill({json:{...anime,genres:[]}}));
+  await page.route(/shikimori\.io\/api\/graphql/,r=>{const q=r.request().postData();
+    r.fulfill({json:q.includes('genres')?{data:{animes:[{genres:[{name:'Fantasy'},{name:'Reincarnation'}]}]}}:{data:{animes:[]}}})});
+  await page.goto('/index.html#t-1');
+  await expect.poll(()=>JSON.stringify(st.writes)).toContain('Fantasy, Reincarnation');
+});

@@ -51,6 +51,12 @@ async function shikiGet(path){
   }
   throw new Error('busy');
 }
+async function shikiGenres(id){
+  const r = await fetch(`${SHIKI}/api/graphql`, {method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({query:`{animes(ids:"${+id}"){genres{name}}}`})});
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json(); return ((d.data?.animes || [])[0]?.genres || []).map(g => g.name);
+}
 /* write fields of many entries: [{id, patch}] */
 async function batchWrite(list){
   await loadAll();
@@ -167,7 +173,10 @@ async function fetchData(r, cache){
     try {
       const a = cache[ext] || (cache[ext] = await shikiGet(`animes/${m[1]}`));
       const u = a.image && (a.image.original || '');
-      return {genres:(a.genres || []).map(g => g.name).filter(g => !DEMO.has(g)).join(', '), date:a.aired_on || '',
+      let gs = (a.genres || []).map(g => g.name);
+      // newer titles often have no genres in the REST API yet, while GraphQL already has them
+      if (!gs.length) gs = await shikiGenres(m[1]).catch(() => []);
+      return {genres:gs.filter(g => !DEMO.has(g)).join(', '), date:a.aired_on || '',
         img:!r.img && /\/uploads\//.test(u) ? SHIKI + u.replace(/\?.*$/, '') : ''};
     } catch (e) { if (e.message !== '404') throw e; m = [0, m[1]]; } // removed from Shikimori: ask Hikka below
   }
