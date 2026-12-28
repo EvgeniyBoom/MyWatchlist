@@ -223,3 +223,4 @@ textarea.nt:focus{outline:none;border-color:var(--acc)}
 .memo::before{content:"“";position:absolute;left:0;top:-4px;font:700 36px/1 Unbounded,serif;color:var(--acc)}
 .memo span{display:block;font-size:15px;font-weight:600;color:var(--mute);margin-bottom:2px}
 .memo p{margin:0;font-size:16px;font-style:italic;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.s.solo:not(.ed) .memo{order:3;flex:1 0 100%;margin:4px 0 0}

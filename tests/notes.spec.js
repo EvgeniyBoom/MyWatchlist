@@ -33,6 +33,9 @@ test('the note stands out on the title page',async({page})=>{
   await mockApp(page,{list:[H,row(1,'',{note:'Смотреть ради музыки'})]});
   await page.goto('/index.html#t-1');
   await expect(page.locator('.memo p')).toHaveText('Смотреть ради музыки');
+  // on its own line under the status, never squeezed beside it
+  const m=await page.locator('.memo').boundingBox(),st=await page.locator('.stbig').boundingBox();
+  expect(m.y).toBeGreaterThanOrEqual(st.y+st.height);
 });
 test('seasons are ordered by release date, not by when they were added',async({page})=>{
   const r=(id,season,fmt,date)=>{const x=row(id,'',{date});x[4]=season;x[6]=fmt;x[14]='fr:x';return x};

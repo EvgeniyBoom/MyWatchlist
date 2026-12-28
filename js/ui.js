@@ -21,9 +21,9 @@ const metaQ=new Set();
 async function loadMeta(list){
   const meta=store.get('meta',{});let got=0;
   for(const id of list){
-    if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined))continue;metaQ.add(id);
+    if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined&&meta[id].u!==undefined))continue;metaQ.add(id);
     try{const a=await jget(`${SHIKI}/api/animes/${id}`);const d=Date.parse(a.aired_on||'')/1000||meta[id]?.d||0;
-      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status};store.set('meta',m);got++}
+      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status,u:a.url||''};store.set('meta',m);got++}
     catch(e){metaQ.delete(id);break}
     await new Promise(r=>setTimeout(r,400));
   }
@@ -45,8 +45,10 @@ async function loadTv(list){
 }
 /* where the entry's information comes from: a link back to the source (Shikimori and TMDB ask for it) */
 const srcLink=r=>{const e=tvExt(r);let m;
-  if((m=/^shiki:(\d+)$/.exec(e)))return ['Shikimori',`https://shikimori.io/animes/${m[1]}`];
-  if(/^mal:\d+$/.test(e))return ['Hikka','https://hikka.io'];
+  const nm=enc(String(r.orig||'').split(' / ')[0]||r.ru||r.ua||'');
+  /* Shikimori pages need a slug (/animes/z5-…): it comes with the title's data; until then, a search for the name */
+  if((m=/^shiki:(\d+)$/.exec(e))){const u=(store.get('meta',{})[m[1]]||{}).u;return ['Shikimori',u?SHIKI+u:`${SHIKI}/animes?search=${nm}`]}
+  if((m=/^mal:(\d+)$/.exec(e))){const u=(store.get('meta',{})['h'+m[1]]||{}).u;return ['Hikka',u?`https://hikka.io/anime/${u}`:`https://hikka.io/anime?search=${nm}`]}
   if((m=/^tmdb:(movie|tv):(\d+)$/.exec(e)))return ['TMDB',`https://www.themoviedb.org/${m[1]}/${m[2]}`];
   return null};
 /* release date as text in the interface language; the sheet may hold a text date or a Sheets serial number */
@@ -145,6 +147,12 @@ function drawPager(n){const L=t(),el=$('pager');if(n<2){el.innerHTML='';return}
 let selId=null,delArm=null,nameEd=false,pp=null;
 /* a key that puts an entry into a title of its own */
 const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'solo:'+r.id;
+/* Hikka pages need a slug too: look it up once by name and keep it with the title's data */
+const hkQ=new Set();
+async function hikkaSlug(r){const id=+(/^mal:(\d+)$/.exec(r.ext||'')||[])[1];if(!id||!PROXY||hkQ.has(id))return false;
+  const meta=store.get('meta',{});if(meta['h'+id])return false;hkQ.add(id);
+  try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua||r.ru)}`);const a=(h.list||[]).find(x=>x.mal_id===id);
+    const m=store.get('meta',{});m['h'+id]={u:a&&a.slug||''};store.set('meta',m);return !!(a&&a.slug)}catch(e){hkQ.delete(id);return false}}
 /* poster choices for one entry: Shikimori, Hikka, TMDB */
 async function posterChoices(r){
   const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.poster||r.img||'').replace(/#pick$/,'').replace('/system/animes/preview/','/system/animes/original/'));
@@ -237,10 +245,11 @@ function drawPage(){
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
     const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
     if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
+  if(/^mal:/.test(sel.ext||'')){const s0=selId;hikkaSlug(sel).then(ok=>{if(ok&&selId===s0&&!editing.size&&!nameEd)drawPage()})}
   /* genres and release date missing (e.g. added after the data check): fetch once and save to the sheet */
   const miss=g.rows.filter(r=>r.ext&&(!r.genres||!r.date)&&!adTried.has(r.id));
   if(miss.length&&!editing.size){const k0=g.k;autoData(miss).then(ok=>{if(ok&&cur&&cur.k===k0&&!editing.size&&!nameEd){cur=groups.find(x=>x.k===k0)||cur;drawPage()}})}
-  const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined)&&!metaQ.has(i));
+  const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined&&meta[i].u!==undefined)&&!metaQ.has(i));
   if(need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
 }
 let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
