@@ -34,3 +34,17 @@ test('the add tile is centred',async({page})=>{
     return [a.left+a.width/2-(b.left+b.width/2),a.top+a.height/2-(b.top+b.height/2)]});
   expect(Math.abs(d[0])).toBeLessThan(1);expect(Math.abs(d[1])).toBeLessThan(1);
 });
+test('on a phone a swipe turns the list pages',async({browser})=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:800},hasTouch:true,isMobile:true});const page=await ctx.newPage();
+  await mockApp(page,{local:{per:12}});await page.goto('/index.html');
+  const on=()=>page.locator('#pager .on').textContent();
+  await expect(page.locator('#pager .on')).toHaveText('1');
+  const swipe=(x0,x1)=>page.evaluate(([x0,x1])=>{const g=document.getElementById('grid');
+    const t=x=>new Touch({identifier:1,target:g,clientX:x,clientY:300});
+    g.dispatchEvent(new TouchEvent('touchstart',{touches:[t(x0)],changedTouches:[t(x0)],bubbles:true}));
+    g.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(x1)],bubbles:true}))},[x0,x1]);
+  await swipe(300,100);await expect(page.locator('#pager .on')).toHaveText('2');
+  await swipe(100,300);await expect(page.locator('#pager .on')).toHaveText('1');
+  await swipe(100,300);await expect(page.locator('#pager .on')).toHaveText('1'); // nothing before page 1
+  await ctx.close();
+});

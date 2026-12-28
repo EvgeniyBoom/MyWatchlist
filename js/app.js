@@ -55,6 +55,13 @@ $('sbody').addEventListener('click',async e=>{
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);pgN=1;renderTabs();render()};
 $('pager').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b||b.disabled)return;pgN=+b.dataset.pg;render();scrollTo(0,0)};
 $('grid').onclick=e=>{if(e.target.closest('#addc')){openAdd();return}const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
+/* phone: swipe the list left or right to turn its pages */
+{let sx=0,sy=0,on=false;
+  $('grid').addEventListener('touchstart',e=>{const t=e.touches[0];on=e.touches.length===1;sx=t.clientX;sy=t.clientY},{passive:true});
+  $('grid').addEventListener('touchend',e=>{if(!on)return;on=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;
+    const b=$('pager').querySelector(`[data-pg="${pgN+(dx<0?1:-1)}"]`);if(!b||b.disabled)return;
+    pgN=+b.dataset.pg;render();scrollTo(0,0)},{passive:true});}
 $('q').addEventListener('input',()=>{pgN=1;render()});
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;catF=b.dataset.c;store.set('catf',catF);pgN=1;renderTabs();render()};
 $('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);savePrefs();pgN=1;render()});

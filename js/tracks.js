@@ -72,14 +72,14 @@ async function trClear(list){ // rows to remove: cleared, the empty row is skipp
 }
 
 /* ---------- title page: add missing OP / ED by themselves ---------- */
-const trTried = new Set();
+const trTried = new Set(), trFail = new Set();
 async function autoTracks(r){
   if (!trOwn(r) || trTried.has(r.id)) return false; trTried.add(r.id);
   try {
     const p = trPlan(r.id, await atThemes(malOf(r)));
     if (!p.add.length) return false;
     await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
-  } catch (e) { console.warn('tracks', e); return false; }
+  } catch (e) { console.warn('tracks', e); trFail.add(r.id); return false; } // a failed try is repeated on the next visit
 }
 
 /* ---------- title page block ---------- */

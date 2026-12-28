@@ -45,3 +45,17 @@ test('the merge step fixes names, adds missing tracks and removes duplicates',as
   expect(st.tracks[1]).toEqual([1,'OP',1,'Band A','First Song','https://animethemes.moe/anime/title_77/OP1']);
   expect(st.tracks[2]).toEqual([]);expect(st.tracks[3][1]).toBe('ED');
 });
+test('leaving the title page stops the video',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'shiki:77')]});await shiki(page);await at(page);
+  await page.goto('/index.html#t-1');await page.locator('[data-trplay]').first().click();
+  await expect(page.locator('video.trv')).toHaveCount(1);
+  await page.goBack();await page.waitForTimeout(200);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('video')].every(v=>v.paused))).toBe(true);
+});
+test('a failed AnimeThemes request is tried again on the next visit',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77')]});await shiki(page);let n=0;
+  await page.route(/graphql\.animethemes\.moe/,r=>++n===1?r.fulfill({status:503,body:''}):r.fulfill({json:themes}));
+  await page.goto('/index.html#t-1');await page.waitForTimeout(500);expect(n).toBe(1);
+  await page.evaluate(()=>location.hash='list');await page.evaluate(()=>location.hash='t-1');
+  await expect(page.locator('.ht .tr')).toHaveCount(2);
+});
