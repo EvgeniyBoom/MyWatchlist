@@ -93,7 +93,9 @@ const bigPoster=u=>String(u||'').replace('/system/animes/preview/','/system/anim
 /* Shikimori gives its current posters (/uploads/poster/…) only through GraphQL; /system/animes/ID.jpg is an older, smaller copy.
    They are looked up in batches of 50, kept in this browser, and used wherever the sheet has no poster of its own */
 const SHP=store.get('shp',{});
-const oldShiki=u=>!u||/shikimori\.[a-z]+\/system\/animes\//.test(u);
+/* replaced automatically: no poster, the old Shikimori address, or a Hikka one filled in by «Улучшить постеры».
+   A poster picked by hand («Сменить постер») ends with #pick and is always kept */
+const oldShiki=u=>!u||(!/#pick$/.test(u)&&/shikimori\.[a-z]+\/system\/animes\/|cdn\.hikka\.io\//.test(u));
 const shikiPoster=r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m&&oldShiki(String(r.img||'').trim())?SHP[m[1]]||null:null};
 const applyShp=r=>{const sp=shikiPoster(r);if(sp){r.poster=sp.o;r.thumb=sp.m}return r};
 let shpBusy=false;

@@ -7,12 +7,12 @@ All notable changes to MyWatchlist. Versions follow [semver](https://semver.org)
 ## [0.10.1] - 2026-12-28
 
 - Search keeps working when Shikimori or Hikka is briefly busy: a failed source is retried, and results from the other one are shown.
-- Anime posters use Shikimori's current images; the grid loads a lighter size.
+- Anime posters use Shikimori's current images everywhere, also in place of those filled in by «Better anime posters»; a poster picked by hand is kept. The grid loads a lighter size.
 - The test build under /dev/ has its own sheet, «Watch List (dev)», which can start as a copy of the main one.
 
-**RU.** Поиск не ломается, если Shikimori или Hikka на секунду заняты: запрос повторяется, а результаты второго источника показываются. Постеры аниме — актуальные с Shikimori, в сетке облегчённый размер. У тестовой сборки /dev/ своя таблица «Watch List (dev)», её можно создать копией основной.
+**RU.** Поиск не ломается, если Shikimori или Hikka на секунду заняты: запрос повторяется, а результаты второго источника показываются. Постеры аниме везде актуальные с Shikimori, в том числе вместо подставленных «Улучшить постеры»; выбранный вручную постер сохраняется. В сетке облегчённый размер. У тестовой сборки /dev/ своя таблица «Watch List (dev)», её можно создать копией основной.
 
-**UK.** Пошук не ламається, якщо Shikimori чи Hikka на секунду зайняті: запит повторюється, а результати другого джерела показуються. Постери аніме — актуальні з Shikimori, у сітці полегшений розмір. Тестова збірка /dev/ має власну таблицю «Watch List (dev)», її можна створити копією основної.
+**UK.** Пошук не ламається, якщо Shikimori чи Hikka на секунду зайняті: запит повторюється, а результати другого джерела показуються. Постери аніме скрізь актуальні з Shikimori, зокрема замість підставлених «Покращити постери»; вибраний вручну постер зберігається. У сітці полегшений розмір. Тестова збірка /dev/ має власну таблицю «Watch List (dev)», її можна створити копією основної.
 
 ## [0.10.0] — 2026-12-28
 

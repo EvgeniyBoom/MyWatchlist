@@ -146,7 +146,7 @@ let selId=null,delArm=null,nameEd=false,pp=null;
 const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'solo:'+r.id;
 /* poster choices for one entry: Shikimori, Hikka, TMDB */
 async function posterChoices(r){
-  const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.img||r.poster||'').replace('/system/animes/preview/','/system/animes/original/'));
+  const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.poster||r.img||'').replace(/#pick$/,'').replace('/system/animes/preview/','/system/animes/original/'));
   const sid0=shikiId(r),mal=sid0||+((/^mal:(\d+)$/.exec(r.ext)||[])[1]||0),tm=/^tmdb:(movie|tv):(\d+)$/.exec(tvExt(r));
   if(sid0){if(SHP[sid0])add(SHP[sid0].o);add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
   if(mal&&PROXY){try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua)}`);const m=(h.list||[]).find(a=>a.mal_id===mal);if(m)add(m.image)}catch(e){}}
