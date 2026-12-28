@@ -1,6 +1,6 @@
 // MyWatchlist: tracks (OP / ED / OST): AnimeThemes, the title page block, manual add / edit / delete
 'use strict';
-const AT = 'https://api.animethemes.moe';
+const AT = 'https://graphql.animethemes.moe/';
 const TR_TYPES = ['OP', 'ED', 'OST', 'Insert'];
 /* the MyAnimeList number: Shikimori uses the same one, Hikka entries keep it as mal:ID */
 const malOf = r => shikiId(r) || +((/^mal:(\d+)$/.exec(r.ext || '') || [])[1] || 0);
@@ -9,24 +9,31 @@ const trOwn = r => !!malOf(r) && rows.filter(x => x.ext === r.ext).length === 1;
 const trNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 const trOf = id => tracks.filter(x => x.tid == id).sort((a, b) => TR_TYPES.indexOf(a.type) - TR_TYPES.indexOf(b.type) || (+a.num || 0) - (+b.num || 0));
 
-/* OP / ED of one anime from AnimeThemes, kept in this browser for a week */
+/* OP / ED from AnimeThemes (GraphQL: the old JSON API answers 503 to everyone), kept in this browser for a week */
 const atCache = store.get('at', {});
-async function atThemes(mal){
-  const c = atCache[mal]; if (c && Date.now() - c.t < 7 * 864e5) return c.list;
-  const r = await fetch(`${AT}/anime?filter[has]=resources&filter[site]=MyAnimeList&filter[external_id]=${mal}&include=animethemes.song.artists,animethemes.animethemeentries.videos`, {headers:{Accept:'application/json'}});
+const AT_Q = 'query($ids:[Int!]){findAnimeByExternalSite(site:MAL,id:$ids){slug resources{nodes{site externalId}} animethemes{type sequence slug song{title{romaji} performances{alias artist{name{main}}}} animethemeentries{videos{nodes{link}}}}}}';
+async function atFetch(ids){ // many anime in one request; one with no themes gets an empty list
+  const r = await fetch(AT, {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify({query:AT_Q, variables:{ids}})});
   if (!r.ok) throw new Error(r.status);
-  const d = await r.json(), list = [], seen = new Set();
-  const a = (d.anime || [])[0];
-  (a && a.animethemes || []).forEach(t => {
-    if (t.type !== 'OP' && t.type !== 'ED') return;
-    const num = t.sequence || 1, key = t.type + num; if (seen.has(key)) return; seen.add(key); // one per OP 1, ED 2 …: other versions are left out
-    const s = t.song || {}, e = (t.animethemeentries || [])[0] || {}, v = (e.videos || [])[0] || {};
-    list.push({type:t.type, num, title:s.title || '', artist:(s.artists || []).map(x => x.name).join(', '),
-      link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : '', video:v.link || ''});
+  const d = await r.json(); if (d.errors && !d.data) throw new Error(d.errors[0].message);
+  const got = {}; ids.forEach(id => { got[id] = []; });
+  (d.data.findAnimeByExternalSite || []).forEach(a => {
+    const mal = ((a.resources && a.resources.nodes) || []).filter(x => x.site === 'MAL').map(x => x.externalId).find(x => x in got);
+    if (!mal) return;
+    const list = got[mal], seen = new Set(list.map(x => x.type + x.num));
+    (a.animethemes || []).forEach(t => {
+      if (t.type !== 'OP' && t.type !== 'ED') return;
+      const num = t.sequence || 1, key = t.type + num; if (seen.has(key)) return; seen.add(key); // one per OP 1, ED 2 …: other versions are left out
+      const s = t.song || {}, e = (t.animethemeentries || [])[0] || {}, v = ((e.videos && e.videos.nodes) || [])[0] || {};
+      list.push({type:t.type, num, title:(s.title && s.title.romaji) || '', artist:(s.performances || []).map(p => p.alias || (p.artist && p.artist.name && p.artist.name.main)).filter(Boolean).join(', '),
+        link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : '', video:v.link || ''});
+    });
   });
-  atCache[mal] = {t:Date.now(), list}; store.set('at', atCache);
-  return list;
+  Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list}; }); store.set('at', atCache);
+  return got;
 }
+const atFresh = mal => { const c = atCache[mal]; return c && Date.now() - c.t < 7 * 864e5; };
+async function atThemes(mal){ if (!atFresh(mal)) await atFetch([mal]); return atCache[mal].list; }
 /* the video of a saved track, if AnimeThemes gave one */
 const trVideo = x => { const m = /^https:\/\/animethemes\.moe\/anime\/([^/]+)\/([^/?#]+)/.exec(x.link || ''); if (!m) return '';
   for (const c of Object.values(atCache)) for (const y of c.list || []) if (y.link === x.link) return y.video; return ''; };

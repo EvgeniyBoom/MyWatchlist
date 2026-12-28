@@ -1,11 +1,12 @@
 // Tracks: OP / ED from AnimeThemes, manual add / edit / delete, and the merge step of «Проверка данных»
 const {test,expect}=require('@playwright/test');const {mockApp}=require('./mock');const {H}=require('./fixtures');
 const row=(id,ext)=>[id,`Тайтл ${id}`,`Тайтл ${id}`,`Title ${id}`,1,'','Сериал','Аниме','Смотрю','','2026-12-01 10:00','',ext,'','','Comedy','2024-10-05'];
-const themes={anime:[{slug:'title_77',animethemes:[
-  {type:'OP',sequence:1,slug:'OP1',song:{title:'First Song',artists:[{name:'Band A'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/Title77-OP1.webm'}]}]},
-  {type:'OP',sequence:1,slug:'OP1v2',song:{title:'First Song',artists:[{name:'Band A'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/x.webm'}]}]},
-  {type:'ED',sequence:1,slug:'ED1',song:{title:'Ending Song',artists:[{name:'Singer B'},{name:'Singer C'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/Title77-ED1.webm'}]}]}]}]};
-const at=(page,body=themes)=>page.route(/api\.animethemes\.moe\/anime/,r=>r.fulfill({json:body}));
+const vid=l=>({nodes:[{link:l}]}),song=(title,...names)=>({title:{romaji:title},performances:names.map(n=>({alias:null,artist:{name:{main:n}}}))});
+const themes={data:{findAnimeByExternalSite:[{slug:'title_77',resources:{nodes:[{site:'MAL',externalId:77}]},animethemes:[
+  {type:'OP',sequence:null,slug:'OP1',song:song('First Song','Band A'),animethemeentries:[{videos:vid('https://v.animethemes.moe/Title77-OP1.webm')}]},
+  {type:'OP',sequence:1,slug:'OP1v2',song:song('First Song','Band A'),animethemeentries:[{videos:vid('https://v.animethemes.moe/x.webm')}]},
+  {type:'ED',sequence:1,slug:'ED1',song:song('Ending Song','Singer B','Singer C'),animethemeentries:[{videos:vid('https://v.animethemes.moe/Title77-ED1.webm')}]}]}]}};
+const at=(page,body=themes)=>page.route(/graphql\.animethemes\.moe/,r=>r.fulfill({json:body}));
 const shiki=page=>page.route(/shikimori\.io\/api\/animes\/77$/,r=>r.fulfill({json:{id:77,episodes:12,episodes_aired:12,status:'released',genres:[],image:{}}}));
 
 test('opening an anime adds its OP and ED from AnimeThemes once',async({page})=>{

@@ -292,6 +292,13 @@ async function runPosters(run){
 async function runTracks(run){
   const list = rows.filter(trOwn);
   Object.assign(lk, {step:6, state:'run', done:0, total:list.length, got:0, tr:[]}); drawLink();
+  const need = [...new Set(list.map(malOf).filter(m => !atFresh(m)))];
+  for (let i = 0; i < need.length; i += 25) { // 25 anime per request
+    if (run !== lkRun) return;
+    try { await atFetch(need.slice(i, i + 25)); } catch (e) { console.warn('tracks', e); }
+    lk.done = Math.min(list.length, Math.round((i + 25) / need.length * list.length * 0.9)); drawLink(); await sleep(800);
+  }
+  lk.done = 0;
   for (const r of list) {
     if (run !== lkRun) return;
     try {
@@ -299,7 +306,6 @@ async function runTracks(run){
       const items = [...p.fix.map(f => ({k:'fix', row:f.row, x:f.to})), ...p.add.map(x => ({k:'add', x})), ...p.dup.map(d => ({k:'dup', row:d}))];
       if (items.length) lk.tr.push({r, items:items.map(i => ({...i, on:true}))});
     } catch (e) { console.warn('tracks', r.id, e); }
-    await sleep(700); // AnimeThemes allows about 90 requests a minute
     prog();
   }
   lk.state = 'review'; drawLink();
