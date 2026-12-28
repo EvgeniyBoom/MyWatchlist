@@ -3,7 +3,7 @@
 // TMDB: movies / series / cartoons (the key is kept here as a secret, not in the site code)
 // Secret to add in Cloudflare: TMDB_TOKEN = "API Read Access Token" from themoviedb.org
 
-const ALLOWED = ['https://evgeniyboom.github.io', 'http://localhost:8765'];
+const ALLOWED = ['https://evgeniyboom.github.io', 'https://watchlist.enogamma.space', 'http://localhost:8765'];
 
 export default {
   async fetch(req, env) {
