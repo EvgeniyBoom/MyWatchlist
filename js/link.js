@@ -240,16 +240,40 @@ async function saveMerge(){
   } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
 }
 
+/* ---------- posters: Shikimori keeps them small (225×320); Hikka has the larger MyAnimeList ones ---------- */
+const posterTargets = () => rows.filter(r => (shikiId(r) || /^mal:/.test(r.ext)) && (!r.img || /shikimori\./.test(r.img)));
+async function runPosters(run){
+  const list = posterTargets(), upd = [], seen = {};
+  Object.assign(lk, {step:5, state:'run', done:0, total:list.length, got:0}); drawLink();
+  for (const r of list) {
+    if (run !== lkRun) return;
+    const mal = shikiId(r) || +r.ext.split(':')[1], q = String(r.orig || '').split(' / ')[0] || r.ua || r.ru;
+    try {
+      if (!(mal in seen)) {
+        const h = await jget(`${PROXY}/hikka/search?q=${enc(q)}`);
+        (h.list || []).forEach(a => { if (a.mal_id && a.image) seen[a.mal_id] = a.image; });
+        if (!(mal in seen)) seen[mal] = '';
+        await sleep(300);
+      }
+      if (seen[mal]) { upd.push({id:r.id, patch:{img:seen[mal]}}); lk.got++; }
+    } catch (e) { console.error(e); }
+    prog();
+  }
+  lk.state = 'saving'; drawLink();
+  try { if (upd.length) await batchWrite(upd); lk.state = 'done'; drawLink(); toast(t().saved); }
+  catch (e) { console.error(e); lk.state = 'error'; drawLink(); }
+}
+
 /* ---------- screen ---------- */
 function drawLink(){
   const L = t(), b = $('lbody');
   $('lback').innerHTML = BK + esc(L.back);
-  const head = `<h2>${L.lkTitle}</h2>${lk.step && lk.state !== 'intro' ? `<p class="note">${L.lkStep(lk.step)}: <b>${L.lkSteps[lk.step - 1]}</b></p>` : ''}`;
+  const head = `<h2>${L.lkTitle}</h2>${lk.step && lk.step < 5 && lk.state !== 'intro' ? `<p class="note">${L.lkStep(lk.step)}: <b>${L.lkSteps[lk.step - 1]}</b></p>` : ''}`;
   if (lk.state === 'intro') {
     const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
       <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${i === 3 ? L.lkAll : L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
-      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button></div></div>`;
+      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button><button class="btn" id="lgo5">${L.lkOnly5}</button></div></div>`;
     return;
   }
   if (lk.state === 'run') {
@@ -293,6 +317,7 @@ function drawLink(){
 $('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
   if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
+  if (e.target.id === 'lgo5') { const run = ++lkRun; runPosters(run); }
   if (e.target.id === 'lgo4') { const run = ++lkRun; lk.got = 0; runMerge(run); }
   if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else saveLinks(); }
 });

@@ -183,7 +183,7 @@ function drawPage(){
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
   const sm=meta[mkey(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
-  const big=(sel.img||(sm&&sm.p)||sel.poster||h.poster||'').replace('/preview/','/original/').replace('/w342/','/w500/');
+  const big=bigPoster(sel.img||(sm&&sm.p)||sel.poster||h.poster||'');
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`

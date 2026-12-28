@@ -61,14 +61,16 @@ async function createSheet(){
 }
 const dt=v=>{if(v===''||v==null)return 0;if(typeof v==='number')return Math.round((v-25569)*864e5+new Date().getTimezoneOffset()*6e4);const d=Date.parse(String(v).replace(' ','T'));return isNaN(d)?0:d};
 const fmtDt=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
-const posterOf=ext=>{const m=/^shiki:(\d+)$/.exec(ext||'');return m?`https://shikimori.io/system/animes/preview/${m[1]}.jpg`:''};
+const posterOf=ext=>{const m=/^shiki:(\d+)$/.exec(ext||'');return m?`https://shikimori.io/system/animes/original/${m[1]}.jpg`:''};
+/* always show the largest size a service offers */
+const bigPoster=u=>String(u||'').replace('/system/animes/preview/','/system/animes/original/').replace(/\/t\/p\/w\d+\//,'/t/p/w780/');
 async function loadAll(){
   const r=await api(`${SH}/${sid}/values:batchGet?ranges=${enc("'Список'!A1:Z")}&ranges=${enc("'Треки'!A1:Z")}&valueRenderOption=UNFORMATTED_VALUE`);
   const [lv,tv]=r.valueRanges.map(x=>x.values||[]);
   const hd=(lv[0]||[]).map(x=>String(x).trim());cols={};LIST_H.forEach((h,i)=>{const j=hd.indexOf(h);if(j>=0)cols[LIST_K[i]]=j});
   rows=lv.slice(1).map((v,i)=>{const r={_row:i+2};LIST_K.forEach(k=>{r[k]=k in cols?(v[cols[k]]??''):''});
       ['ua','ru','orig','note','ext','status','fmt','cat','part','fr','genres','date'].forEach(k=>r[k]=String(r[k]).trim());
-      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=String(r.img||'').trim()||posterOf(r.ext);return r})
+      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return r})
     .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
   const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});
   tracks=tv.slice(1).map(v=>{const x={};TR_K.forEach(k=>x[k]=k in tc2?(v[tc2[k]]??''):'');return x}).filter(x=>x.tid!=='');
