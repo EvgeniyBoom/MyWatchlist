@@ -211,7 +211,7 @@ async function commitAdd(){
     const width = Math.max(...Object.values(cols)) + 1;
     const out = vals.map(val => { const row = Array(width).fill(''); Object.keys(val).forEach(k => { if (k in cols) row[cols[k]] = val[k]; }); return row; });
     await api(`${SH}/${sid}/values/${enc("'Список'!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {method:'POST', body:JSON.stringify({values:out})});
-    await loadAll();
+    await loadAll(); renderTabs();
     adds.busy = false; toast(t().added);
     location.hash = 't-' + first;
   } catch (e) { console.error(e); adds.busy = false; toast(t().saveErr, 4000); drawAdd(); }
