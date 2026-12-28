@@ -43,9 +43,12 @@ main{padding:14px var(--px) 90px}
 .cats button span{font-size:13px;font-weight:500;margin-left:5px;opacity:.7}
 .cats button.on{color:var(--ink);border-bottom-color:var(--acc)}.cats button:hover{color:var(--ink)}
 .addc{align-self:stretch}
-.addc .ph{flex:1;aspect-ratio:auto;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:color-mix(in srgb,var(--acc) 6%,transparent)!important;border:2px dashed color-mix(in srgb,var(--acc) 50%,transparent);color:var(--acc);transition:border-color .15s,background .15s}
-.addc .ph b{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:2px solid currentColor;color:var(--acc);font-size:32px;font-weight:400;line-height:1;transition:background .15s,color .15s,transform .15s}
-.addc .ph span{font-weight:700;font-size:15px}
+.addc .ph{flex:1;aspect-ratio:auto;min-height:200px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--acc) 6%,transparent)!important;border:2px dashed color-mix(in srgb,var(--acc) 50%,transparent);color:var(--acc);transition:border-color .15s,background .15s}
+.addc .ph b{position:relative;width:56px;height:56px;border-radius:50%;border:2px solid currentColor;color:var(--acc);font-size:0;transition:background .15s,color .15s,transform .15s}
+.addc .ph b::before,.addc .ph b::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:2.5px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%)}
+.addc .ph b::after{transform:translate(-50%,-50%) rotate(90deg)}
+/* the circle sits in the exact centre, the label hangs below it */
+.addc .ph span{position:absolute;left:0;right:0;top:calc(50% + 40px);text-align:center;font-weight:700;font-size:15px}
 .addc:hover .ph{border-color:var(--acc);border-style:solid;background:color-mix(in srgb,var(--acc) 11%,transparent)!important}.addc:hover .ph b{background:var(--acc);color:#fff;border-color:var(--acc);transform:scale(1.06)}
 @media(max-width:600px){.cats{gap:16px}.cats button{font-size:15px}}
 #page,#prefs,#addp,#linkp{display:none}body.pg #page,body.st #prefs,body.ad #addp,body.lk #linkp{display:block}body.pg #listv,body.pg #add,body.st #listv,body.st #add,body.ad #listv,body.ad #add,body.lk #listv,body.lk #add{display:none}
