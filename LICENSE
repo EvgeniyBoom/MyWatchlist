@@ -1,0 +1,30 @@
+Copyright (c) 2026 EvgeniyBoom. All rights reserved.
+
+This repository is published so that its source code can be viewed. It is not open source.
+
+You MAY:
+  - view the source code in this repository;
+  - use the hosted site at https://evgeniyboom.github.io/MyWatchlist/ for personal purposes;
+  - report bugs and suggest ideas through GitHub Issues;
+  - fork this repository on GitHub only as far as the GitHub Terms of Service require.
+
+You MAY NOT, without prior written permission from the copyright holder:
+  - copy, modify, merge or translate the code, in whole or in part, into other works;
+  - publish, host, deploy or distribute this software or any derived version of it;
+  - sell, sublicense or otherwise use it, or any part of it, for commercial purposes;
+  - present this software, its design or its code as your own.
+
+Any contribution submitted to this repository (pull request, patch, issue text or
+other material) may be used, changed and distributed by the copyright holder as
+part of this software without compensation.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Third-party data (titles, posters and other information) comes from Shikimori, Hikka
+and TMDB and remains subject to their own terms. This product uses the TMDB API but
+is not endorsed or certified by TMDB.
+
+For permission requests, open an issue at https://github.com/EvgeniyBoom/MyWatchlist/issues
