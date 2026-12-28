@@ -191,7 +191,7 @@ function drawPage(){
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
   $('back').innerHTML=BK+esc(L.back);
   const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
-      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):'',
+      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):'','note' in pd?L.note.toLowerCase():'',
         'season' in pd||'part' in pd?`${L.season} ${pd.season??r.season}${(pd.part??r.part)?', '+L.part+' '+(pd.part??r.part):''}`:'','fmt' in pd?L.fmt[pd.fmt]||pd.fmt:'',
         'fr' in pd?(pd.fr===SOLO(r)?L.mvSolo:L.mvTo+' «'+nameOf((groups.find(x=>x.k===pd.fr)||{}).head||{})+'»'):''].filter(Boolean).join(', ');
       const ed=editing.has(r.id);
@@ -199,6 +199,7 @@ function drawPage(){
       <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
       ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
       <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
+      ${isCheck(r)?'':`<div class="lab">${L.note}</div><textarea class="nt" data-en="${r.id}" rows="2" maxlength="500" placeholder="${esc(L.notePh)}">${esc(pd.note??r.note)}</textarea>`}
       <details class="mv" ${['season','part','fmt','fr'].some(k=>k in pd)?'open':''}><summary>${L.mvH}</summary><div class="frow">
         <div class="fld"><label>${L.season}</label><input data-ef="season" data-id="${r.id}" inputmode="numeric" value="${esc(pd.season??r.season)}"></div>
         <div class="fld"><label>${L.partL}</label><input data-ef="part" data-id="${r.id}" inputmode="numeric" value="${esc(pd.part??r.part)}"></div>
@@ -209,7 +210,7 @@ function drawPage(){
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
       ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
-  const sm=meta[mkey(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
+  const sm=meta[mkey(sel)],own=sm?[n>1?sm.n:'',n>1?sm.y:'',sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
   const big=sel.thumb?sel.poster:bigPoster(sel.img||(sm&&sm.p)||sel.poster||h.poster||''); // thumb: a current Shikimori poster was found
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
@@ -235,8 +236,11 @@ function drawPage(){
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
     const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
     if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
+  /* genres and release date missing (e.g. added after the data check): fetch once and save to the sheet */
+  const miss=g.rows.filter(r=>r.ext&&(!r.genres||!r.date)&&!adTried.has(r.id));
+  if(miss.length&&!editing.size){const k0=g.k;autoData(miss).then(ok=>{if(ok&&cur&&cur.k===k0&&!editing.size&&!nameEd){cur=groups.find(x=>x.k===k0)||cur;drawPage()}})}
   const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined)&&!metaQ.has(i));
-  if(n>1&&new Set(g.rows.map(shikiId)).size>1&&need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
+  if(need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
 }
 let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
 

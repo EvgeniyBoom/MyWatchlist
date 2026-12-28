@@ -16,3 +16,12 @@ test('both sources down: an error is shown',async({page})=>{
   await expect(page.getByText(/unavailable/)).toBeVisible();
   await expect(page.locator('.ar')).toHaveCount(0);
 });
+test('a note can be written when adding',async({page})=>{
+  let st;await page.goto('about:blank');
+  st=await mockApp(page);await page.route(SH,r=>r.fulfill({json:shiki}));await page.route(HK,r=>r.fulfill({json:{list:[]}}));
+  await page.goto('/index.html#add');await page.locator('#aq').fill('test');
+  await page.locator('.ar').first().click();
+  await page.locator('#f-note').fill('Хвалили за музыку');
+  await page.locator('#ago').click();
+  await expect.poll(()=>JSON.stringify(st.writes)).toContain('Хвалили за музыку');
+});

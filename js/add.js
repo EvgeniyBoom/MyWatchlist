@@ -184,6 +184,7 @@ function drawAdd(keepFocus){
     </div>
     <div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s => `<button data-ast="${s}" style="--sc:${SC[s]}" class="${P.status===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
     <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-ar="${n}" class="${+P.rating===n?'on':''}">${n}</button>`).join('')}<button data-ar="" aria-label="clear">✕</button></div>
+    <div class="lab">${L.note}</div><textarea class="nt" id="f-note" data-f="note" rows="2" maxlength="500" placeholder="${esc(L.notePh)}">${esc(P.note||'')}</textarea>
     <div class="cfm"><span>${P.manual ? L.manualHint : L.addReady}</span><button class="btn p" id="ago" ${P.loading||!(P.ua||P.ru||P.orig)?'disabled':''}>${L.addBtn}</button><button class="btn" id="acancel">${L.cancel}</button></div>
     </div></div>`;
   ['f-cat','f-fmt'].forEach(id => dd($(id)));
@@ -210,7 +211,7 @@ async function commitAdd(){
     // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
     const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : P.big && !/\/system\/animes\//.test(P.big) ? P.big : '', fr}));
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:String(P.note||'').trim(), ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : P.big && !/\/system\/animes\//.test(P.big) ? P.big : '', fr}));
     if (vals[0].img && !('img' in cols)) await addColumn('img');
     if (fr && !('fr' in cols)) await addColumn('fr');
     const width = Math.max(...Object.values(cols)) + 1;

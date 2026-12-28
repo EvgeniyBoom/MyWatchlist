@@ -81,6 +81,10 @@ $('pbody').addEventListener('click',e=>{
   if(pu){const id=selId;pp=null;writeRows([{id,patch:{img:pu.dataset.ppu.replace(/#pick$/,'')+'#pick'}}],true).then(()=>{cur=groups.find(x=>x.rows.some(r=>r.id==id))||null;if(cur&&selId===id)drawPage()});return}
   const sl=e.target.closest('[data-sel]');if(sl){selId=+sl.dataset.sel;pend={};editing=new Set();nameEd=false;pp=null;history.replaceState(null,'','#t-'+selId);drawPage()}
 });
+/* a note is typed freely: kept as a pending change without redrawing the page */
+$('pbody').addEventListener('input',e=>{const n=e.target.closest('[data-en]');if(!n)return;const id=+n.dataset.en,row=rows.find(x=>x.id==id),v=n.value.trim();
+  const d={...(pend[id]||{})};if(String(row.note??'')===v)delete d.note;else d.note=v;if(Object.keys(d).length)pend[id]=d;else delete pend[id];
+  const b=n.closest('.s').querySelector('[data-save]');if(b)b.disabled=!pend[id];});
 $('pbody').addEventListener('change',e=>{
   const f=e.target.closest('[data-ef]');if(!f)return;const id=+f.dataset.id,k=f.dataset.ef,row=rows.find(x=>x.id==id);let v=f.value.trim();
   if(k==='season'||k==='part'){if(v!==''&&!/^\d+$/.test(v)){toast(t().badSeason,3000);return}v=v===''?'':+v}

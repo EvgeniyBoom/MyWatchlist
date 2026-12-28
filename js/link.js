@@ -191,6 +191,21 @@ async function fetchData(r, cache){
   }
   return null;
 }
+/* fill in missing genres and release date of a few entries without the wizard; each entry is tried once a visit */
+const adTried = new Set();
+async function autoData(list){
+  const upd = [], cache = {};
+  for (const r of list) {
+    if (adTried.has(r.id)) continue; adTried.add(r.id);
+    try {
+      const d = await fetchData(r, cache); if (!d) continue;
+      const patch = {}; if (!r.genres && d.genres) patch.genres = d.genres; if (!r.date && d.date) patch.date = d.date;
+      if (Object.keys(patch).length) upd.push({id:r.id, patch});
+    } catch (e) { console.warn('data', e); }
+  }
+  if (!upd.length) return false;
+  try { await batchWrite(upd); return true; } catch (e) { console.error(e); return false; }
+}
 async function runData(run){
   if (run !== lkRun) return;
   const list = dataTargets(), cache = {}, upd = [];

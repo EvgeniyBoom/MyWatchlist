@@ -215,3 +215,7 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .devb{display:inline-block;vertical-align:middle;font:700 11px Rubik,sans-serif;letter-spacing:.06em;background:#e8a317;color:#111;border-radius:6px;padding:3px 7px;margin-left:6px}
 .gfeat{list-style:none;margin:2px auto 4px;padding:0;display:grid;gap:6px;text-align:left;font-size:14px;color:var(--ink)}.gfeat li{padding-left:24px;position:relative}.gfeat li::before{content:'✓';position:absolute;left:4px;color:var(--acc);font-weight:700}.glinks a{color:var(--acc2)}
 #about{max-width:640px;margin:40px auto;padding:0 20px;color:var(--mute)}body:not(.gate) #about{display:none}
+
+/* note: a few words for yourself */
+textarea.nt{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:15px;line-height:1.4;resize:vertical;min-height:64px;margin-bottom:14px}
+textarea.nt:focus{outline:none;border-color:var(--acc)}
