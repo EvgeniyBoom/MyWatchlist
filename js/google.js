@@ -88,18 +88,44 @@ const fmtDt=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d
 const posterOf=ext=>{const m=/^shiki:(\d+)$/.exec(ext||'');return m?`https://shikimori.io/system/animes/original/${m[1]}.jpg`:''};
 /* always show the largest size a service offers */
 const bigPoster=u=>String(u||'').replace('/system/animes/preview/','/system/animes/original/').replace(/\/t\/p\/w\d+\//,'/t/p/w780/');
+/* Shikimori gives its current posters (/uploads/poster/…) only through GraphQL; /system/animes/ID.jpg is an older, smaller copy.
+   They are looked up in batches of 50, kept in this browser, and used wherever the sheet has no poster of its own */
+const SHP=store.get('shp',{});
+const oldShiki=u=>!u||/shikimori\.[a-z]+\/system\/animes\//.test(u);
+const shikiPoster=r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m&&oldShiki(String(r.img||'').trim())?SHP[m[1]]||null:null};
+const applyShp=r=>{const sp=shikiPoster(r);if(sp){r.poster=sp.o;r.thumb=sp.m}return r};
+let shpBusy=false;
+async function shpFetch(){
+  if(shpBusy)return;shpBusy=true;let got=0;
+  try{
+    const ids=[...new Set(rows.map(r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m&&oldShiki(String(r.img||'').trim())&&!(m[1] in SHP)?m[1]:null}).filter(Boolean))];
+    for(let i=0;i<ids.length;i+=50){
+      const part=ids.slice(i,i+50);
+      const res=await fetch(`${SHIKI}/api/graphql`,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({query:`{animes(ids:"${part.join(',')}",limit:50){id poster{originalUrl main2xUrl}}}`})});
+      if(!res.ok)break;
+      const d=await res.json();part.forEach(id=>SHP[id]=0);
+      (d.data?.animes||[]).forEach(a=>{const u=a.poster&&a.poster.originalUrl;if(u&&!/missing/.test(u)){SHP[a.id]={o:u,m:a.poster.main2xUrl||u};got++}});
+      store.set('shp',SHP);
+      if(i+50<ids.length)await new Promise(r=>setTimeout(r,1000)); // Shikimori allows 5 requests a second, 90 a minute
+    }
+  }catch(e){console.error(e)}
+  shpBusy=false;
+  if(got){rows.forEach(applyShp);if(cur){cur=groups.find(g=>g.k===cur.k)||cur;if(!editing.size)drawPage()}else if(!['pg','st','ad','lk'].some(c=>document.body.classList.contains(c)))render()}
+}
 async function loadAll(){
   const r=await api(`${SH}/${sid}/values:batchGet?ranges=${enc("'Список'!A1:Z")}&ranges=${enc("'Треки'!A1:Z")}&valueRenderOption=UNFORMATTED_VALUE`);
   const [lv,tv]=r.valueRanges.map(x=>x.values||[]);
   const hd=(lv[0]||[]).map(x=>String(x).trim());cols={};LIST_H.forEach((h,i)=>{const j=hd.indexOf(h);if(j>=0)cols[LIST_K[i]]=j});
   rows=lv.slice(1).map((v,i)=>{const r={_row:i+2};LIST_K.forEach(k=>{r[k]=k in cols?(v[cols[k]]??''):''});
       ['ua','ru','orig','note','ext','status','fmt','cat','part','fr','genres','date'].forEach(k=>r[k]=String(r[k]).trim());
-      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return r})
+      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return applyShp(r)})
     .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
   const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});
   tracks=tv.slice(1).map(v=>{const x={};TR_K.forEach(k=>x[k]=k in tc2?(v[tc2[k]]??''):'');return x}).filter(x=>x.tid!=='');
   rows.forEach(r=>r.id=+r.id||r.id);tracks.forEach(x=>x.tid=+x.tid||x.tid);
   build();loadedAt=Date.now();
+  setTimeout(shpFetch,0);
 }
 async function addColumn(k){const i=Math.max(...Object.values(cols))+1;await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(i)}1`)}?valueInputOption=RAW`,{method:'PUT',body:JSON.stringify({values:[[LIST_H[LIST_K.indexOf(k)]]]})});cols[k]=i}
 let saveQ=Promise.resolve(),loadedAt=0;

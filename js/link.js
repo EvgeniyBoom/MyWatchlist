@@ -241,7 +241,7 @@ async function saveMerge(){
 }
 
 /* ---------- posters: Shikimori keeps them small (225×320); Hikka has the larger MyAnimeList ones ---------- */
-const posterTargets = () => rows.filter(r => (shikiId(r) || /^mal:/.test(r.ext)) && (!r.img || /shikimori\./.test(r.img)));
+const posterTargets = () => rows.filter(r => ((shikiId(r) && !SHP[shikiId(r)]) || /^mal:/.test(r.ext)) && (!r.img || /shikimori\./.test(r.img)));
 async function runPosters(run){
   const list = posterTargets(), upd = [], seen = {};
   Object.assign(lk, {step:5, state:'run', done:0, total:list.length, got:0}); drawLink();

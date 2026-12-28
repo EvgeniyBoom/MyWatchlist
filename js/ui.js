@@ -129,7 +129,7 @@ function render(){
     const score=rs.length?`<span class="score">★ ${lo===hi?hi:lo+'–'+hi}${rs.length<n?` <small>(${rs.length}/${n})</small>`:''}</span>`:st==='В планах'?'':`<span class="score none">${L.noR}</span>`;
     const stTxt=n>1&&st!=='Просмотрено'&&done?`${L.st[st]} · ${done} ${L.of} ${n}`:L.st[st]||st;
     return `<button class="c" data-k="${esc(g.k)}">
-      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" data-pm="${h.id}">`:''}
+      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.thumb||h.poster)}" data-pm="${h.id}">`:''}
       ${rs.length?`<span class="rt">★ ${lo===hi?hi:lo+'–'+hi}</span>`:''}${g.rows.some(isCheck)?'<span class="ck"></span>':''}</div>
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join('')+(list.length?'':`<div class="empty">${t().empty}</div>`);
@@ -148,7 +148,7 @@ const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'sol
 async function posterChoices(r){
   const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.img||r.poster||'').replace('/system/animes/preview/','/system/animes/original/'));
   const sid0=shikiId(r),mal=sid0||+((/^mal:(\d+)$/.exec(r.ext)||[])[1]||0),tm=/^tmdb:(movie|tv):(\d+)$/.exec(tvExt(r));
-  if(sid0){add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
+  if(sid0){if(SHP[sid0])add(SHP[sid0].o);add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
   if(mal&&PROXY){try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua)}`);const m=(h.list||[]).find(a=>a.mal_id===mal);if(m)add(m.image)}catch(e){}}
   if(tm&&PROXY){try{if(tm[1]==='tv'&&r.season){const s=await jget(`${PROXY}/tmdb/tv/${tm[2]}/season/${r.season}?language=en-US`);if(s.poster_path)add('https://image.tmdb.org/t/p/w500'+s.poster_path)}
     const a=await jget(`${PROXY}/tmdb/${tm[1]}/${tm[2]}?language=${tmdbLang()}`);if(a.poster_path)add('https://image.tmdb.org/t/p/w500'+a.poster_path)}catch(e){}}
