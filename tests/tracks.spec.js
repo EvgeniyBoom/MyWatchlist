@@ -83,3 +83,11 @@ test('the merge step moves a track to the entry it belongs to',async({page})=>{
   await expect.poll(()=>JSON.stringify(st.tracks[2])).toBe(JSON.stringify([2,'OP',1,'MindaRyn','Like Flames','https://animethemes.moe/anime/title_78/OP1']));
   expect(st.tracks.filter(x=>x[4]==='Like Flames').length).toBe(1); // not added a second time
 });
+test('a video the server will not give is replaced by another copy, then a link',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'shiki:77')]});await shiki(page);
+  const two={data:{findAnimeByExternalSite:[{...themes.data.findAnimeByExternalSite[0],animethemes:[{type:'OP',sequence:1,slug:'OP1',song:song('First Song','Band A'),animethemeentries:[{videos:{nodes:[{link:'https://v.animethemes.moe/a.webm'},{link:'https://v.animethemes.moe/b.webm'}]}}]}]}]}};
+  await at(page,two);await page.route(/v\.animethemes\.moe/,r=>r.fulfill({status:503,body:''}));
+  await page.goto('/index.html#t-1');await page.locator('[data-trplay]').click();
+  await expect(page.locator('video.trv')).toHaveAttribute('src','https://v.animethemes.moe/b.webm');
+  await expect(page.locator('.trerr a')).toHaveAttribute('href','https://animethemes.moe/anime/title_77/OP1');
+});

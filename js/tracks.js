@@ -24,9 +24,9 @@ async function atFetch(ids){ // many anime in one request; one with no themes ge
     (a.animethemes || []).forEach(t => {
       if (t.type !== 'OP' && t.type !== 'ED') return;
       const num = t.sequence || 1, key = t.type + num; if (seen.has(key)) return; seen.add(key); // one per OP 1, ED 2 …: other versions are left out
-      const s = t.song || {}, e = (t.animethemeentries || [])[0] || {}, v = ((e.videos && e.videos.nodes) || [])[0] || {};
+      const s = t.song || {}, vs = (t.animethemeentries || []).flatMap(e => ((e.videos && e.videos.nodes) || []).map(v => v.link)).filter(Boolean), v = {link:vs[0]};
       list.push({type:t.type, num, title:(s.title && s.title.romaji) || '', artist:(s.performances || []).map(p => p.alias || (p.artist && p.artist.name && p.artist.name.main)).filter(Boolean).join(', '),
-        link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : '', video:v.link || ''});
+        link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : '', video:v.link || '', alts:vs.slice(1, 4)});
     });
   });
   Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list, slug:slugs[id] || ''}; }); store.set('at', atCache);
@@ -36,6 +36,7 @@ const atFresh = mal => { const c = atCache[mal]; return c && Date.now() - c.t < 
 async function atThemes(mal){ if (!atFresh(mal)) await atFetch([mal]); return atCache[mal].list; }
 const atSlug = mal => (atCache[mal] && atCache[mal].slug) || '';
 /* the video of a saved track, if AnimeThemes gave one */
+const trAlts = x => { for (const c of Object.values(atCache)) for (const y of c.list || []) if (y.link === x.link) return y.alts || []; return []; };
 const trVideo = x => { const m = /^https:\/\/animethemes\.moe\/anime\/([^/]+)\/([^/?#]+)/.exec(x.link || ''); if (!m) return '';
   for (const c of Object.values(atCache)) for (const y of c.list || []) if (y.link === x.link) return y.video; return ''; };
 
@@ -108,7 +109,7 @@ function trBlock(sel){
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a>
       <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button>
-      ${trPlay === String(key) && vid ? `<video class="trv" src="${esc(vid)}" controls playsinline preload="metadata"></video>` : ''}</div>`;
+      ${trPlay === String(key) && vid ? `<video class="trv" src="${esc(vid)}" data-alts="${esc(trAlts(x).join(' '))}" data-page="${esc(x.link)}" controls playsinline preload="metadata"></video>` : ''}</div>`;
   };
   return `<div class="ht"><h3>${L.tracks}</h3>${list.length ? list.map(item).join('') : `<p class="note">${trOwn(sel) && !trTried.has(sel.id) ? L.trLoading : L.tracksNone}</p>`}
     ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<button class="btn trn" data-trnew="1">${L.trAdd}</button>`}</div>`;
@@ -140,3 +141,11 @@ $('pbody').addEventListener('click', async e => {
 function trVol(){ const v = document.querySelector('video.trv'); if (!v) return; const s = store.get('vol', null);
   if (s) { v.volume = s.v; v.muted = s.m; } }
 document.addEventListener('volumechange', e => { if (e.target.matches && e.target.matches('video.trv')) store.set('vol', {v:e.target.volume, m:e.target.muted}); }, true);
+
+/* AnimeThemes' video server sometimes answers 503: try another copy of the same video, then point to the site */
+document.addEventListener('error', e => { const v = e.target; if (!v.matches || !v.matches('video.trv')) return;
+  const alts = (v.dataset.alts || '').split(' ').filter(Boolean);
+  if (alts.length) { const t0 = v.currentTime; v.dataset.alts = alts.slice(1).join(' '); v.src = alts[0]; v.addEventListener('loadedmetadata', () => { if (t0) v.currentTime = t0; }, {once:true}); return; }
+  if (v.nextElementSibling && v.nextElementSibling.classList.contains('trerr')) return;
+  v.insertAdjacentHTML('afterend', `<p class="note trerr">${esc(t().trVidErr)} <a href="${esc(v.dataset.page)}" target="_blank" rel="noopener">AnimeThemes ↗</a></p>`);
+}, true);
