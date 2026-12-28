@@ -100,19 +100,21 @@ function trBlock(sel){
     const key = x._row;
     return `<div class="tr"><span class="ty">${esc([x.type, x.num].filter(Boolean).join(' ') || '♪')}</span>
       <span class="nm">${esc(x.title || x.artist || '')}${x.title && x.artist ? `<small>${esc(x.artist)}</small>` : ''}</span>
-      ${x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
+      ${dzId(x.link) ? `<button class="trb${dzPlaying === 'd' + dzId(x.link) ? ' on' : ''}" data-dzt="${dzId(x.link)}" aria-label="${esc(L.ostPrev)}">${dzPlaying === 'd' + dzId(x.link) ? '❚❚' : '▶'} 30s</button>` : x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a>
       <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button></div>`;
   };
   return `<div class="ht"><h3>${L.tracks}</h3>${list.length ? list.map(item).join('') : `<p class="note">${trOwn(sel) && !trTried.has(sel.id) ? L.trLoading : L.tracksNone}</p>`}
-    ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<button class="btn trn" data-trnew="1">${L.trAdd}</button>`}</div>`;
+    ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<div class="acts trn"><button class="btn" data-trnew="1">${L.trAdd}</button>${ost && ost.tid == sel.id ? '' : `<button class="btn" data-ost="1">♫ ${L.ostFind}</button>`}</div>`}
+    ${ost && ost.tid == sel.id ? ostPanel(sel) : ''}</div>`;
 }
 $('pbody').addEventListener('click', async e => {
-  const el = e.target.closest('[data-tred],[data-trnew],[data-trx],[data-trsave],[data-trdel]'); if (!el) return;
+  const el = e.target.closest('[data-ost],[data-ostq],[data-osta],[data-ostback],[data-ostx],[data-ostadd],[data-dz],[data-dzt],[data-tred],[data-trnew],[data-trx],[data-trsave],[data-trdel]'); if (!el) return;
   e.stopPropagation();
   const sel = cur && (cur.rows.find(r => r.id == selId) || cur.rows[0]); if (!sel) return;
   const byRow = k => tracks.find(x => String(x._row) === String(k));
+  if (await ostClick(el, sel)) return;
   if (el.dataset.tred) { const x = byRow(el.dataset.tred); if (x) { trEd = {id:x, v:{type:x.type, num:x.num, title:x.title, artist:x.artist, link:x.link}}; drawPage(); } return; }
   if (el.dataset.trnew) { const n = trOf(sel.id).filter(x => x.type === 'OP').length; trEd = {id:'new', tid:sel.id, v:{type:'OP', num:n + 1, title:'', artist:'', link:''}}; drawPage(); return; }
   if (el.dataset.trx) { trEd = null; drawPage(); return; }
@@ -130,3 +132,100 @@ $('pbody').addEventListener('click', async e => {
   } catch (err) { console.error(err); el.disabled = false; toast(t().saveErr, 4000); }
 }, true);
 
+
+/* ---------- soundtracks: Deezer albums with 30-second previews ---------- */
+const dzId = l => +((/^https:\/\/www\.deezer\.com\/(?:\w+\/)?track\/(\d+)/.exec(l || '') || [])[1] || 0);
+let dzN = 0;
+function dz(path, params = {}){ // Deezer's API has no CORS: JSONP
+  return new Promise((ok, bad) => {
+    const cb = 'dzcb' + (++dzN), sc = document.createElement('script');
+    const u = new URL('https://api.deezer.com' + path); Object.entries({...params, output:'jsonp', callback:cb}).forEach(([k, v]) => u.searchParams.set(k, v));
+    const done = () => { delete window[cb]; sc.remove(); clearTimeout(tm); };
+    const tm = setTimeout(() => { done(); bad(new Error('timeout')); }, 12000);
+    window[cb] = d => { done(); d && d.error ? bad(new Error(d.error.message)) : ok(d); };
+    sc.onerror = () => { done(); bad(new Error('network')); };
+    sc.src = u.href; document.head.appendChild(sc);
+  });
+}
+let ost = null, dzPlaying = ''; // ost: {tid, q, albums, album, tracks, sel:Set, busy, err}
+const dzAudio = new Audio(); dzAudio.preload = 'none';
+{ const v = store.get('vol', null); if (v) { dzAudio.volume = v.v; dzAudio.muted = v.m; } }
+dzAudio.addEventListener('volumechange', () => store.set('vol', {v:dzAudio.volume, m:dzAudio.muted}));
+dzAudio.addEventListener('ended', () => { dzPlaying = ''; if (cur) drawPage(); });
+function dzStop(){ dzAudio.pause(); dzPlaying = ''; }
+async function dzPlay(key, url){
+  if (dzPlaying === key) { dzStop(); drawPage(); return; }
+  dzAudio.src = url; dzPlaying = key; drawPage();
+  try { await dzAudio.play(); } catch (e) { dzPlaying = ''; drawPage(); toast(t().ostNoPrev, 3000); }
+}
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/* names to search by: English from Shikimori when there is one, then the original */
+async function ostQuery(r){
+  let en = '';
+  const id = shikiId(r);
+  if (id) try { const a = await jget(`https://shikimori.io/api/animes/${id}`); en = (a.english || [])[0] || ''; } catch (e) {}
+  return [en, String(r.orig || '').split(' / ')[0], r.ru].filter(Boolean);
+}
+async function ostSearch(qs){
+  const seen = new Map();
+  for (const q of qs) {
+    for (const qq of [q + ' original soundtrack', q]) {
+      try { const d = await dz('/search/album', {q:qq, limit:25}); (d.data || []).forEach(a => { if (!seen.has(a.id)) seen.set(a.id, a); }); } catch (e) { console.warn('deezer', e); }
+    }
+    if ([...seen.values()].some(a => a.nb_tracks >= 8)) break;
+  }
+  const off = a => /original|soundtrack|ost|サウンドトラック/i.test(a.title) ? 0 : 1;
+  return [...seen.values()].filter(a => a.nb_tracks >= 3).sort((a, b) => off(a) - off(b) || b.nb_tracks - a.nb_tracks).slice(0, 12);
+}
+async function ostLoad(sel, qs){
+  ost.busy = true; ost.err = false; ost.album = null; drawPage();
+  try { ost.albums = await ostSearch(qs); } catch (e) { ost.err = true; ost.albums = []; }
+  ost.busy = false; drawPage();
+}
+function ostPanel(sel){
+  const L = t(), o = ost, q = x => encodeURIComponent([x.artist && x.artist.name, x.title].filter(Boolean).join(' '));
+  const head = `<div class="ostbar"><input id="ost-q" value="${esc(o.q)}" placeholder="${esc(L.ostPh)}"><button class="btn" data-ostq="1">${L.ostSearch}</button><button class="btn" data-ostx="1">${L.cancel}</button></div>`;
+  let body = '';
+  if (o.busy) body = `<p class="note">${L.ostBusy}</p>`;
+  else if (o.album) {
+    const mine = new Set(trOf(sel.id).map(x => dzId(x.link)).filter(Boolean));
+    body = `<div class="ostalb"><button class="btn" data-ostback="1">‹ ${L.ostAlbums}</button><b>${esc(o.album.title)}</b> <small>${esc(o.album.artist.name)}</small></div>
+      ${(o.tracks || []).map(x => { const k = 'p' + x.id, has = mine.has(x.id);
+        return `<div class="tr ostt"><input type="checkbox" data-ostc="${x.id}" ${o.sel.has(x.id) || has ? 'checked' : ''} ${has ? 'disabled' : ''}>
+          <button class="trb${dzPlaying === k ? ' on' : ''}" data-dz="${x.id}" ${x.preview ? '' : 'disabled'}>${dzPlaying === k ? '❚❚' : '▶'}</button>
+          <span class="nm">${esc(x.title)}<small>${esc(x.artist.name)} · ${mmss(x.duration)}</small></span>
+          <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
+          <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`; }).join('')}
+      <div class="cfm"><span>${L.ostHint}</span><button class="btn p" data-ostadd="1" ${o.sel.size ? '' : 'disabled'}>${L.ostAdd(o.sel.size)}</button></div>`;
+  } else if (o.albums) body = o.albums.length ? `<div class="ostl">${o.albums.map((a, i) => `<button class="osta" data-osta="${i}"><img src="${esc(a.cover_medium || '')}" alt="" loading="lazy"><span><b>${esc(a.title)}</b><small>${esc(a.artist.name)} · ${L.ostN(a.nb_tracks)}</small></span></button>`).join('')}</div>`
+    : `<p class="note">${o.err ? L.searchErr : L.ostNone}</p>`;
+  return `<div class="ostp"><h3>${L.ostFind}</h3>${head}${body}</div>`;
+}
+async function ostClick(el, sel){
+  const d = el.dataset;
+  if (d.ost) { ost = {tid:sel.id, q:'', sel:new Set()}; const qs = await ostQuery(sel); ost.q = qs[0] || ''; ostLoad(sel, qs); return true; }
+  if (d.ostx) { dzStop(); ost = null; drawPage(); return true; }
+  if (d.ostq) { const v = (document.getElementById('ost-q') || {}).value || ''; if (!v.trim()) return true; ost.q = v.trim(); ostLoad(sel, [ost.q]); return true; }
+  if (d.ostback) { dzStop(); ost.album = null; ost.sel = new Set(); drawPage(); return true; }
+  if (d.osta) { const a = ost.albums[+d.osta]; ost.album = a; ost.busy = true; drawPage();
+    try { const r = await dz(`/album/${a.id}/tracks`, {limit:200}); ost.tracks = r.data || []; } catch (e) { ost.tracks = []; toast(t().searchErr, 3000); }
+    ost.busy = false; drawPage(); return true; }
+  if (d.dz) { const x = (ost.tracks || []).find(y => y.id == d.dz); if (x && x.preview) dzPlay('p' + x.id, x.preview); return true; }
+  if (d.dzt) { const key = 'd' + d.dzt; if (dzPlaying === key) { dzStop(); drawPage(); return true; }
+    try { const x = await dz(`/track/${d.dzt}`); if (!x.preview) throw new Error('no preview'); dzPlay(key, x.preview); } catch (e) { toast(t().ostNoPrev, 3000); } return true; }
+  if (d.ostadd) {
+    const have = trOf(sel.id).filter(x => x.type === 'OST'), n0 = Math.max(0, ...have.map(x => +x.num || 0));
+    const pick = (ost.tracks || []).filter(x => ost.sel.has(x.id));
+    el.disabled = true;
+    try {
+      await trAppend(pick.map((x, i) => ({tid:sel.id, x:{type:'OST', num:n0 + i + 1, title:x.title, artist:x.artist.name, link:`https://www.deezer.com/track/${x.id}`}})));
+      dzStop(); ost = null; await loadAll(); cur = groups.find(g => g.rows.some(r => r.id == sel.id)) || cur; drawPage(); toast(t().saved);
+    } catch (e) { console.error(e); el.disabled = false; toast(t().saveErr, 4000); }
+    return true;
+  }
+  return false;
+}
+$('pbody').addEventListener('change', e => { const c = e.target.closest('input[data-ostc]'); if (!c || !ost) return;
+  c.checked ? ost.sel.add(+c.dataset.ostc) : ost.sel.delete(+c.dataset.ostc);
+  const b = document.querySelector('[data-ostadd]'); if (b) { b.disabled = !ost.sel.size; b.textContent = t().ostAdd(ost.sel.size); } });
+$('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ost-q') { e.preventDefault(); const b = document.querySelector('[data-ostq]'); if (b) b.click(); } });
