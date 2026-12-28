@@ -212,3 +212,4 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .pager button:disabled{opacity:.35;cursor:default}
 .pager .gap{align-self:center;padding:0 2px;opacity:.6}
 @media(max-width:520px){.pager{flex-wrap:nowrap;gap:4px;margin-bottom:84px}.pager button{min-width:32px;height:36px;padding:0 6px;border-radius:9px}.pager .gap{padding:0}}
+.devb{display:inline-block;vertical-align:middle;font:700 11px Rubik,sans-serif;letter-spacing:.06em;background:#e8a317;color:#111;border-radius:6px;padding:3px 7px;margin-left:6px}

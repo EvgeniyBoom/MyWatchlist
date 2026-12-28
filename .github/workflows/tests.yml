@@ -1,7 +1,17 @@
-name: Tests
+name: Tests and deploy
+# main → https://watchlist.enogamma.space/      dev → https://watchlist.enogamma.space/dev/
 on:
   push:
+    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,3 +30,35 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --trace off
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - name: Build the site from main and dev
+        run: |
+          set -e
+          site() { # $1 branch, $2 folder
+            d=$(mktemp -d); git -C "$d" init -q --object-format=sha256
+            if git -C "$d" fetch -q --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" "$1"; then
+              git -C "$d" checkout -q FETCH_HEAD
+              sha=$(git -C "$d" rev-parse --short HEAD)
+              ver=$(sed -n "s/.*APP_VERSION='\([^']*\)'.*/\1/p" "$d/js/version.js" 2>/dev/null || echo 0)
+              mkdir -p "$2"
+              cp -r "$d/index.html" "$d/css" "$d/js" "$2/"
+              for f in favicon.svg favicon.ico img; do [ -e "$d/$f" ] && cp -r "$d/$f" "$2/" || true; done
+              # fresh files for everyone after each change
+              sed -i -E "s/\?v=[0-9A-Za-z.-]+/?v=${ver}-${sha}/g" "$2/index.html"
+            fi
+          }
+          site main _site
+          site dev _site/dev
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
