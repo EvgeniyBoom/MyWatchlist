@@ -56,6 +56,9 @@ jobs:
           }
           site main _site
           site dev _site/dev
+          # the test build stays out of search engines: noindex on every page (a robots.txt block would hide
+          # the noindex from crawlers, and a blocked address can still be listed, so it is left out on purpose)
+          [ -d _site/dev ] && sed -i 's|<head>|<head>\n<meta name="robots" content="noindex, nofollow">|' _site/dev/*.html
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
