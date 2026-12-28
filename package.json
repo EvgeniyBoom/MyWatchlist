@@ -17,5 +17,5 @@
     "@playwright/test": "^1.63.0"
   },
   "private": true,
-  "version": "0.10.0"
+  "version": "0.10.1"
 }

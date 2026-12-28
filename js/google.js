@@ -35,8 +35,10 @@ async function api(url,opt={},retry=1){
   if(!r.ok){const e=new Error(r.status+' '+(await r.text()).slice(0,300));e.status=r.status;throw e}
   return r.status===204?{}:r.json();
 }
+/* the test build has a sheet of its own, so trying things there never touches the real list */
+const SHEET_KEY=IS_DEV?'watchlist_dev':'watchlist',SHEET_NAME=IS_DEV?'Watch List (dev)':'Watch List';
 async function findSheet(){
-  const q=enc("appProperties has { key='watchlist' and value='1' } and trashed=false");
+  const q=enc(`appProperties has { key='${SHEET_KEY}' and value='1' } and trashed=false`);
   const r=await api(`${DR}/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name)`);
   const f=r.files||[];sid=(f.find(x=>x.id===sid)||f[0]||{}).id||null;store.set('sid',sid);return sid;
 }
@@ -65,12 +67,12 @@ function savePrefs(){clearTimeout(prefT);prefT=setTimeout(async()=>{if(!sid)retu
     try{await api(`${SH}/${sid}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{addSheet:{properties:{title:'Настройки',gridProperties:{frozenRowCount:1}}}}]})});await put()}catch(e2){console.warn('prefs',e2)}}
 },800)}
 async function createSheet(){
-  const s=await api(SH,{method:'POST',body:JSON.stringify({properties:{title:'Watch List'},sheets:[
+  const s=await api(SH,{method:'POST',body:JSON.stringify({properties:{title:SHEET_NAME},sheets:[
     {properties:{sheetId:0,title:'Список',gridProperties:{frozenRowCount:1}}},
     {properties:{sheetId:1,title:'Треки',gridProperties:{frozenRowCount:1}}},
     {properties:{sheetId:2,title:'Справочник',gridProperties:{frozenRowCount:1}}}]})});
   const id=s.spreadsheetId;
-  await api(`${DR}/files/${id}`,{method:'PATCH',body:JSON.stringify({appProperties:{watchlist:'1'}})});
+  await api(`${DR}/files/${id}`,{method:'PATCH',body:JSON.stringify({appProperties:{[SHEET_KEY]:'1'}})});
   await api(`${SH}/${id}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:[
     {range:"'Список'!A1",values:[LIST_H]},{range:"'Треки'!A1",values:[TR_H]},{range:"'Справочник'!A1",values:REF}]})});
   const bold=sh=>({repeatCell:{range:{sheetId:sh,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true},backgroundColor:{red:.93,green:.93,blue:.93}}},fields:'userEnteredFormat(textFormat,backgroundColor)'}});
@@ -199,6 +201,14 @@ async function readFile(f){
   out.forEach(r=>{if(+r[0]>=next)next=+r[0]+1});out.forEach(r=>{if(r[0]===''){r[0]=next++}});
   const TT=aoa('Треки');let tr=[];if(TT&&TT.length){const th=TT[0].map(x=>String(x).trim()),tx=TR_H.map(h=>th.indexOf(h));if(tx[0]>=0)tr=TT.slice(1).filter(r=>r[tx[0]]!=='').map(r=>TR_H.map((h,i)=>tx[i]>=0?r[tx[i]]:''))}
   return {name:f.name,list:out,tracks:tr};
+}
+/* test build: start from a copy of the main sheet; the main sheet itself is not changed */
+async function copyMain(){
+  const r=await api(`${DR}/files?q=${enc("appProperties has { key='watchlist' and value='1' } and trashed=false")}&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)`);
+  const main=(r.files||[])[0];if(!main)throw new Error('no main sheet');
+  const c=await api(`${DR}/files/${main.id}/copy?fields=id`,{method:'POST',body:JSON.stringify({name:SHEET_NAME})});
+  await api(`${DR}/files/${c.id}`,{method:'PATCH',body:JSON.stringify({appProperties:{watchlist:null,watchlist_dev:'1'}})});
+  sid=c.id;store.set('sid',sid);return c.id;
 }
 async function doImport(){
   const id=await createSheet();

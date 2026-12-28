@@ -7,7 +7,7 @@ function gate(state,extra){
   const box=c=>$('gate').innerHTML=`<div class="gbox"><h1>${L.title}</h1>${c}<div class="glang"><div class="seg">${[['en','EN'],['uk','UA'],['ru','RU']].map(([k,l])=>`<button data-l="${k}" class="${k===lang?'on':''}">${l}</button>`).join('')}</div></div></div>`;
   if(state==='signin')box(`<p>${L.gText}</p><ul class="gfeat">${L.gFeat.map(f=>`<li>${f}</li>`).join('')}</ul><button class="btn p big1" id="g-in">${L.signin}</button><p class="small">${L.gPriv}</p><p class="small glinks"><a href="privacy.html">${L.privacy}</a> · <a href="terms.html">${L.terms}</a></p>`);
   if(state==='loading')box(`<p>${L.loading}</p>`);
-  if(state==='nosheet')box(`<h2>${L.noSheet}</h2><p>${L.noSheetT}</p><label class="btn p big1">${L.fromFile}<input type="file" id="g-file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="g-empty">${L.emptySheet}</button><button class="lnk" id="g-out">${L.signout}</button>`);
+  if(state==='nosheet')box(`<h2>${L.noSheet}</h2><p>${L.noSheetT}</p><label class="btn p big1">${L.fromFile}<input type="file" id="g-file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="g-empty">${L.emptySheet}</button>${IS_DEV?`<button class="btn" id="g-copy">${L.copyMain}</button><p class="note">${L.devSheet}</p>`:''}<button class="lnk" id="g-out">${L.signout}</button>`);
   if(state==='preview')box(`<h2>${esc(imp.name)}</h2><p>${L.prev(imp.list.length,imp.tracks.length)}</p><button class="btn p big1" id="g-go">${L.createIt}</button><button class="btn" id="g-back">${L.cancel}</button>`);
   if(state==='error')box(`<p>${esc(extra||L.err)}</p><button class="btn p" id="g-retry">${L.retry}</button><button class="lnk" id="g-out">${L.signout}</button>`);
 }
@@ -27,6 +27,7 @@ $('gate').addEventListener('click',async e=>{
   const lb=e.target.closest('[data-l]');if(lb){lang=lb.dataset.l;store.set('ui',lang);if(!store.get('names',null))names=({uk:'ua',ru:'ru',en:'orig'})[lang];renderChrome();gate(gs,gx);return}
   const id=e.target.id;
   if(id==='g-in'){try{await signIn();start()}catch(err){toast(t().authFail,3000)}}
+  if(id==='g-copy'){imp=null;gate('loading');try{await copyMain();start()}catch(err){gate('error',err.message)}}
   if(id==='g-empty'){imp=null;gate('loading');try{await doImport();start()}catch(err){gate('error',err.message)}}
   if(id==='g-go'){gate('loading');try{await doImport();start()}catch(err){gate('error',err.message)}}
   if(id==='g-back'){imp=null;gate('nosheet')}

@@ -4,6 +4,16 @@ All notable changes to MyWatchlist. Versions follow [semver](https://semver.org)
 
 **🇬🇧 English** · Русский и українська ниже каждой версии
 
+## [0.10.1] - 2026-12-28
+
+- Search keeps working when Shikimori or Hikka is briefly busy: a failed source is retried, and results from the other one are shown.
+- Anime posters use Shikimori's current images; the grid loads a lighter size.
+- The test build under /dev/ has its own sheet, «Watch List (dev)», which can start as a copy of the main one.
+
+**RU.** Поиск не ломается, если Shikimori или Hikka на секунду заняты: запрос повторяется, а результаты второго источника показываются. Постеры аниме — актуальные с Shikimori, в сетке облегчённый размер. У тестовой сборки /dev/ своя таблица «Watch List (dev)», её можно создать копией основной.
+
+**UK.** Пошук не ламається, якщо Shikimori чи Hikka на секунду зайняті: запит повторюється, а результати другого джерела показуються. Постери аніме — актуальні з Shikimori, у сітці полегшений розмір. Тестова збірка /dev/ має власну таблицю «Watch List (dev)», її можна створити копією основної.
+
 ## [0.10.0] — 2026-12-28
 
 Open to everyone.
@@ -37,5 +47,6 @@ First numbered version (beta). Everything built so far:
 
 **UK.** Перша версія з номером (бета): усе, що зроблено досі. Вхід через Google і таблиця на твоєму Диску, імпорт із файлу, три мови, франшизи з перемикачем сезонів, пошук і додавання з Shikimori, Hikka та TMDB, майстер «Перевірка даних», чіткі постери, категорії, вкладки, сторінки, налаштування в таблиці (розміри окремо для телефона й комп’ютера), власна адреса, автотести.
 
+[0.10.1]: https://github.com/EvgeniyBoom/MyWatchlist/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.10.0
 [0.9.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.9.0

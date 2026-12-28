@@ -17,7 +17,9 @@ document.addEventListener('keydown',e=>{const w=e.target.closest?.('.dd.open');i
   if(e.key==='Escape'){ddClose();w.querySelector('.ddb').focus()}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const it=[...w.querySelectorAll('.ddm button')],i=it.indexOf(document.activeElement);it[(i+(e.key==='ArrowDown'?1:-1)+it.length)%it.length].focus()}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k,d){try{const v=localStorage.getItem('wl.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wl.'+k,JSON.stringify(v))}catch(e){}}};
+/* the test build (/dev/) keeps its own sign-in, sheet and settings in this browser */
+const SP=typeof IS_DEV!=='undefined'&&IS_DEV?'wld.':'wl.';
+const store={get(k,d){try{const v=localStorage.getItem(SP+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(SP+k,JSON.stringify(v))}catch(e){}}};
 let lang=store.get('ui','en'),names=store.get('names',null)||({uk:'ua',ru:'ru',en:'orig'})[lang];
 let tracks=[],pend={},editing=new Set();let tab=store.get('tab','Смотрю'),rows=[],groups=[],cur=null;
 const t=()=>T[lang];
