@@ -1,15 +1,16 @@
 // MyWatchlist: list, title page, settings page
 'use strict';
+/* release date as a number for sorting: text YYYY-MM-DD or a Sheets serial number */
+const relKey=v=>{if(v===''||v==null)return 0;if(typeof v==='number'||/^\d{4,5}$/.test(v))return Math.round((+v-25569)*864e5);const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(v);return m?Date.UTC(+m[1],+m[2]-1,+(m[3]||1)):0};
 function build(){
   const m=new Map();
   rows.forEach(r=>{const k=r.fr||r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
   groups=[...m.values()];
   const meta=store.get('meta',{});
   groups.forEach(g=>{
-    g.rows.sort((a,b)=>a.id-b.id);
-    /* once every entry has its own Shikimori ID with a known date, order them by release date */
-    const ids=g.rows.map(r=>shikiId(r));
-    if(g.rows.length>1&&ids.every(i=>i&&meta[i]&&meta[i].d)&&new Set(ids).size===ids.length)g.rows.sort((a,b)=>meta[shikiId(a)].d-meta[shikiId(b)].d||a.id-b.id);
+    /* chronological: by release date (the sheet's «Дата выхода», else the cached one), then season, then the order they were added */
+    const dk=r=>relKey(r.date)||(meta[shikiId(r)]&&meta[shikiId(r)].d*1000)||0;
+    g.rows.sort((a,b)=>{const x=dk(a),y=dk(b);if(x&&y&&x!==y)return x-y;if(x&&!y)return -1;if(y&&!x)return 1;return (a.season&&b.season&&a.fmt===b.fmt?a.season-b.season:0)||a.id-b.id});
     const fc={},fn={};g.rows.forEach(r=>{if(!r.season)fc[r.fmt]=(fc[r.fmt]||0)+1});g.rows.forEach(r=>{if(!r.season&&fc[r.fmt]>1)r._n=fn[r.fmt]=(fn[r.fmt]||0)+1;else delete r._n});
     g.head=g.rows[0];
   });
@@ -20,9 +21,9 @@ const metaQ=new Set();
 async function loadMeta(list){
   const meta=store.get('meta',{});let got=0;
   for(const id of list){
-    if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined))continue;metaQ.add(id);
+    if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined&&meta[id].u!==undefined))continue;metaQ.add(id);
     try{const a=await jget(`${SHIKI}/api/animes/${id}`);const d=Date.parse(a.aired_on||'')/1000||meta[id]?.d||0;
-      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status};store.set('meta',m);got++}
+      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status,u:a.url||''};store.set('meta',m);got++}
     catch(e){metaQ.delete(id);break}
     await new Promise(r=>setTimeout(r,400));
   }
@@ -44,8 +45,10 @@ async function loadTv(list){
 }
 /* where the entry's information comes from: a link back to the source (Shikimori and TMDB ask for it) */
 const srcLink=r=>{const e=tvExt(r);let m;
-  if((m=/^shiki:(\d+)$/.exec(e)))return ['Shikimori',`https://shikimori.io/animes/${m[1]}`];
-  if(/^mal:\d+$/.test(e))return ['Hikka','https://hikka.io'];
+  const nm=enc(String(r.orig||'').split(' / ')[0]||r.ru||r.ua||'');
+  /* Shikimori pages need a slug (/animes/z5-…): it comes with the title's data; until then, a search for the name */
+  if((m=/^shiki:(\d+)$/.exec(e))){const u=(store.get('meta',{})[m[1]]||{}).u;return ['Shikimori',u?SHIKI+u:`${SHIKI}/animes?search=${nm}`]}
+  if((m=/^mal:(\d+)$/.exec(e))){const u=(store.get('meta',{})['h'+m[1]]||{}).u;return ['Hikka',u?`https://hikka.io/anime/${u}`:`https://hikka.io/anime?search=${nm}`]}
   if((m=/^tmdb:(movie|tv):(\d+)$/.exec(e)))return ['TMDB',`https://www.themoviedb.org/${m[1]}/${m[2]}`];
   return null};
 /* release date as text in the interface language; the sheet may hold a text date or a Sheets serial number */
@@ -129,7 +132,7 @@ function render(){
     const score=rs.length?`<span class="score">★ ${lo===hi?hi:lo+'–'+hi}${rs.length<n?` <small>(${rs.length}/${n})</small>`:''}</span>`:st==='В планах'?'':`<span class="score none">${L.noR}</span>`;
     const stTxt=n>1&&st!=='Просмотрено'&&done?`${L.st[st]} · ${done} ${L.of} ${n}`:L.st[st]||st;
     return `<button class="c" data-k="${esc(g.k)}">
-      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" data-pm="${h.id}">`:''}
+      <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.thumb||h.poster)}" data-pm="${h.id}">`:''}
       ${rs.length?`<span class="rt">★ ${lo===hi?hi:lo+'–'+hi}</span>`:''}${g.rows.some(isCheck)?'<span class="ck"></span>':''}</div>
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join('')+(list.length?'':`<div class="empty">${t().empty}</div>`);
@@ -144,11 +147,17 @@ function drawPager(n){const L=t(),el=$('pager');if(n<2){el.innerHTML='';return}
 let selId=null,delArm=null,nameEd=false,pp=null;
 /* a key that puts an entry into a title of its own */
 const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'solo:'+r.id;
+/* Hikka pages need a slug too: look it up once by name and keep it with the title's data */
+const hkQ=new Set();
+async function hikkaSlug(r){const id=+(/^mal:(\d+)$/.exec(r.ext||'')||[])[1];if(!id||!PROXY||hkQ.has(id))return false;
+  const meta=store.get('meta',{});if(meta['h'+id])return false;hkQ.add(id);
+  try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua||r.ru)}`);const a=(h.list||[]).find(x=>x.mal_id===id);
+    const m=store.get('meta',{});m['h'+id]={u:a&&a.slug||''};store.set('meta',m);return !!(a&&a.slug)}catch(e){hkQ.delete(id);return false}}
 /* poster choices for one entry: Shikimori, Hikka, TMDB */
 async function posterChoices(r){
-  const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.img||r.poster||'').replace('/system/animes/preview/','/system/animes/original/'));
+  const out=[],add=u=>{if(u&&!out.includes(u))out.push(u)};add((r.poster||r.img||'').replace(/#pick$/,'').replace('/system/animes/preview/','/system/animes/original/'));
   const sid0=shikiId(r),mal=sid0||+((/^mal:(\d+)$/.exec(r.ext)||[])[1]||0),tm=/^tmdb:(movie|tv):(\d+)$/.exec(tvExt(r));
-  if(sid0){add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
+  if(sid0){if(SHP[sid0])add(SHP[sid0].o);add(`${SHIKI}/system/animes/original/${sid0}.jpg`);try{const a=await jget(`${SHIKI}/api/animes/${sid0}`);if(a.image&&a.image.original)add(SHIKI+a.image.original.replace(/\?.*$/,''))}catch(e){}}
   if(mal&&PROXY){try{const h=await jget(`${PROXY}/hikka/search?q=${enc(String(r.orig||'').split(' / ')[0]||r.ua)}`);const m=(h.list||[]).find(a=>a.mal_id===mal);if(m)add(m.image)}catch(e){}}
   if(tm&&PROXY){try{if(tm[1]==='tv'&&r.season){const s=await jget(`${PROXY}/tmdb/tv/${tm[2]}/season/${r.season}?language=en-US`);if(s.poster_path)add('https://image.tmdb.org/t/p/w500'+s.poster_path)}
     const a=await jget(`${PROXY}/tmdb/${tm[1]}/${tm[2]}?language=${tmdbLang()}`);if(a.poster_path)add('https://image.tmdb.org/t/p/w500'+a.poster_path)}catch(e){}}
@@ -191,7 +200,7 @@ function drawPage(){
   const q=x=>encodeURIComponent([x.artist,x.title].filter(Boolean).join(' '));
   $('back').innerHTML=BK+esc(L.back);
   const blk=(r,solo)=>{const pd=pend[r.id]||{},ps=pd.status,pr=pd.rating;
-      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):'',
+      const chg=[ps!==undefined?L.st[ps]:'',pr!==undefined?(pr?'★ '+pr:L.noneR):'','note' in pd?L.note.toLowerCase():'',
         'season' in pd||'part' in pd?`${L.season} ${pd.season??r.season}${(pd.part??r.part)?', '+L.part+' '+(pd.part??r.part):''}`:'','fmt' in pd?L.fmt[pd.fmt]||pd.fmt:'',
         'fr' in pd?(pd.fr===SOLO(r)?L.mvSolo:L.mvTo+' «'+nameOf((groups.find(x=>x.k===pd.fr)||{}).head||{})+'»'):''].filter(Boolean).join(', ');
       const ed=editing.has(r.id);
@@ -199,6 +208,7 @@ function drawPage(){
       <div class="h"><b>${solo?'':esc(lab(r))}</b>${ed?'':`<button class="edit" data-ed="${r.id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${L.edit}</button>`}</div>
       ${ed?`<div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s=>`<button data-st="${r.id}" data-v="${s}" style="--sc:${SC[s]}" class="${(ps??r.status)===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
       <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-r="${r.id}" data-n="${n}" class="${(pr!==undefined?pr:+r.rating)===n?'on':''}">${n}</button>`).join('')}<button data-rc="${r.id}" aria-label="clear">✕</button></div>
+      ${isCheck(r)?'':`<div class="lab">${L.note}</div><textarea class="nt" data-en="${r.id}" rows="2" maxlength="500" placeholder="${esc(L.notePh)}">${esc(pd.note??r.note)}</textarea>`}
       <details class="mv" ${['season','part','fmt','fr'].some(k=>k in pd)?'open':''}><summary>${L.mvH}</summary><div class="frow">
         <div class="fld"><label>${L.season}</label><input data-ef="season" data-id="${r.id}" inputmode="numeric" value="${esc(pd.season??r.season)}"></div>
         <div class="fld"><label>${L.partL}</label><input data-ef="part" data-id="${r.id}" inputmode="numeric" value="${esc(pd.part??r.part)}"></div>
@@ -208,9 +218,9 @@ function drawPage(){
       <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button><button class="btn del ${delArm==r.id?'arm':''}" data-del="${r.id}">${delArm==r.id?L.delSure:L.del}</button></div>`
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
-      ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
-  const sm=meta[mkey(sel)],own=n>1&&sm?[sm.n,sm.y,sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
-  const big=bigPoster(sel.img||(sm&&sm.p)||sel.poster||h.poster||'');
+      ${r.note&&!isCheck(r)&&!ed?`<div class="memo"><span>${L.note}</span><p>${esc(r.note)}</p></div>`:''}</div>`};
+  const sm=meta[mkey(sel)],own=sm?[n>1?sm.n:'',n>1?sm.y:'',sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
+  const big=sel.thumb?sel.poster:bigPoster(sel.img||(sm&&sm.p)||sel.poster||h.poster||''); // thumb: a current Shikimori poster was found
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
     <div class="hi"><h2>${esc(nameOf(h))}</h2>${nameEd?`<div class="nedit">${[['ua',L.lua],['ru',L.lru],['orig',L.lor]].map(([k,l])=>`<div class="fld"><label for="n-${k}">${l}</label><input id="n-${k}" value="${esc(h[k])}"></div>`).join('')}
       <div class="cfm"><span>${n>1?L.namesAll:L.fixHint2}</span><button class="btn p" data-nsave="1">${L.save}</button><button class="btn" data-ncancel="1">${L.cancel}</button></div></div>`
@@ -235,8 +245,12 @@ function drawPage(){
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
     const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
     if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
-  const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined)&&!metaQ.has(i));
-  if(n>1&&new Set(g.rows.map(shikiId)).size>1&&need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
+  if(/^mal:/.test(sel.ext||'')){const s0=selId;hikkaSlug(sel).then(ok=>{if(ok&&selId===s0&&!editing.size&&!nameEd)drawPage()})}
+  /* genres and release date missing (e.g. added after the data check): fetch once and save to the sheet */
+  const miss=g.rows.filter(r=>r.ext&&(!r.genres||!r.date)&&!adTried.has(r.id));
+  if(miss.length&&!editing.size){const k0=g.k;autoData(miss).then(ok=>{if(ok&&cur&&cur.k===k0&&!editing.size&&!nameEd){cur=groups.find(x=>x.k===k0)||cur;drawPage()}})}
+  const need=g.rows.map(shikiId).filter(i=>i&&!(meta[i]&&meta[i].e!==undefined&&meta[i].u!==undefined)&&!metaQ.has(i));
+  if(need.length){const sel0=selId;loadMeta([shikiId(sel),...need.filter(i=>i!==shikiId(sel))]).then(got=>{if(got&&cur===g&&selId===sel0&&!editing.size){build();cur=groups.find(x=>x.k===g.k);if(cur)drawPage()}})}
 }
 let tt;function toast(s,ms){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms||1600)}
 

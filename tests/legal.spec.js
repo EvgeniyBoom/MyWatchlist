@@ -49,8 +49,8 @@ test('signed in: the about block is hidden and Settings link the policies',async
 
 test('each title links back to its source',async({page})=>{
   await page.route(/^https?:\/\/(?!localhost)/,r=>r.abort());await page.goto('/index.html');
-  expect(await page.evaluate(()=>{rows=[];return [srcLink({ext:'shiki:5'}),srcLink({ext:'mal:5'}),srcLink({ext:'tmdb:tv:7'}),srcLink({ext:'tmdb:movie:8'}),srcLink({ext:''})]})).toEqual([
-    ['Shikimori','https://shikimori.io/animes/5'],['Hikka','https://hikka.io'],['TMDB','https://www.themoviedb.org/tv/7'],['TMDB','https://www.themoviedb.org/movie/8'],null]);
+  expect(await page.evaluate(()=>{rows=[];localStorage.setItem('wl.meta',JSON.stringify({6:{u:'/animes/z6-six'},h7:{u:'seven-1a'}}));return [srcLink({ext:'shiki:6'}),srcLink({ext:'mal:7'}),srcLink({ext:'shiki:5'}),srcLink({ext:'mal:5'}),srcLink({ext:'tmdb:tv:7'}),srcLink({ext:'tmdb:movie:8'}),srcLink({ext:''})]})).toEqual([['Shikimori','https://shikimori.io/animes/z6-six'],['Hikka','https://hikka.io/anime/seven-1a'],
+    ['Shikimori','https://shikimori.io/animes?search='],['Hikka','https://hikka.io/anime?search='],['TMDB','https://www.themoviedb.org/tv/7'],['TMDB','https://www.themoviedb.org/movie/8'],null]);
 });
 
 test('settings show the official TMDB logo',async({page})=>{

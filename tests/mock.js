@@ -3,8 +3,9 @@ const {makeList}=require('./fixtures');
 async function mockApp(page,{prefs=null,list=makeList(),local={}}={}){local={tab:'all',...local};
   const state={list:JSON.parse(JSON.stringify(list)),tracks:[['ID тайтла','Тип','Номер','Исполнитель','Название','Ссылка']],prefs,writes:[]};
   await page.addInitScript(local=>{
-    localStorage.setItem('wl.tok',JSON.stringify({v:'test',exp:Date.now()+36e5}));localStorage.setItem('wl.signed','1');
-    for(const [k,v] of Object.entries(local))localStorage.setItem('wl.'+k,JSON.stringify(v));
+    for(const p of ['wl.','wld.']){ // the main site and the test build under /dev/
+      localStorage.setItem(p+'tok',JSON.stringify({v:'test',exp:Date.now()+36e5}));localStorage.setItem(p+'signed','1');
+      for(const [k,v] of Object.entries(local))localStorage.setItem(p+k,JSON.stringify(v));}
     window.google={accounts:{oauth2:{initTokenClient(){return {requestAccessToken(){}}},hasGrantedAllScopes:()=>true,revoke(){}}}};
   },local);
   // nothing leaves the test machine

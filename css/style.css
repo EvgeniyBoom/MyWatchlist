@@ -215,3 +215,12 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .devb{display:inline-block;vertical-align:middle;font:700 11px Rubik,sans-serif;letter-spacing:.06em;background:#e8a317;color:#111;border-radius:6px;padding:3px 7px;margin-left:6px}
 .gfeat{list-style:none;margin:2px auto 4px;padding:0;display:grid;gap:6px;text-align:left;font-size:14px;color:var(--ink)}.gfeat li{padding-left:24px;position:relative}.gfeat li::before{content:'✓';position:absolute;left:4px;color:var(--acc);font-weight:700}.glinks a{color:var(--acc2)}
 #about{max-width:640px;margin:40px auto;padding:0 20px;color:var(--mute)}body:not(.gate) #about{display:none}
+
+/* note: a few words for yourself */
+textarea.nt{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:15px;line-height:1.4;resize:vertical;min-height:64px;margin-bottom:14px}
+textarea.nt:focus{outline:none;border-color:var(--acc)}
+.memo{position:relative;margin:14px 0;padding:2px 0 2px 26px}
+.memo::before{content:"“";position:absolute;left:0;top:-4px;font:700 36px/1 Unbounded,serif;color:var(--acc)}
+.memo span{display:block;font-size:15px;font-weight:600;color:var(--mute);margin-bottom:2px}
+.memo p{margin:0;font-size:16px;font-style:italic;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.s.solo:not(.ed) .memo{order:3;flex:1 0 100%;margin:4px 0 0}

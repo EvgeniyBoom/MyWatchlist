@@ -18,11 +18,25 @@ async function signIn(){
   return new Promise((res,rej)=>{
     tc=tc||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});
     tc.callback=r=>{if(r.error)return rej(r);if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return rej({error:'scope'});
-      tok={v:r.access_token,exp:Date.now()+(r.expires_in-120)*1000};store.set('tok',tok);store.set('signed',1);res()};
+      tokSave(r);res()};
     tc.error_callback=e=>rej(e);
-    tc.requestAccessToken({prompt:store.get('signed',0)?'':'consent'});
+    tc.requestAccessToken({prompt:store.get('signed',0)?'':'consent',...(me&&me.emailAddress?{login_hint:me.emailAddress}:{})});
   });
 }
+/* Google gives a browser app a token for one hour only, with no silent refresh.
+   So while the person is using the site, the token is renewed on one of their clicks shortly before it runs out:
+   Google opens and closes its window by itself, and the «session expired» screen is not needed */
+const RENEW_MS=10*60e3;let renewing=false;
+function tokSave(r){tok={v:r.access_token,exp:Date.now()+(r.expires_in-120)*1000};store.set('tok',tok);store.set('signed',1)}
+document.addEventListener('click',()=>{
+  if(renewing||!tok||!store.get('signed',0)||!window.google?.accounts?.oauth2)return;
+  const left=tok.exp-Date.now();if(left>RENEW_MS||left<=0)return;
+  renewing=true;
+  const c=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,
+    callback:r=>{renewing=false;if(!r.error&&google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))tokSave(r)},
+    error_callback:()=>{renewing=false}});
+  c.requestAccessToken({prompt:'',...(me&&me.emailAddress?{login_hint:me.emailAddress}:{})});
+},true);
 function needAuth(){
   if(!authWait)authWait=new Promise(res=>{const b=$('reauth');b.classList.add('on');
     $('reauth-b').onclick=()=>signIn().then(()=>{b.classList.remove('on');authWait=null;res()}).catch(()=>toast(t().authFail))});
@@ -35,8 +49,10 @@ async function api(url,opt={},retry=1){
   if(!r.ok){const e=new Error(r.status+' '+(await r.text()).slice(0,300));e.status=r.status;throw e}
   return r.status===204?{}:r.json();
 }
+/* the test build has a sheet of its own, so trying things there never touches the real list */
+const SHEET_KEY=IS_DEV?'watchlist_dev':'watchlist',SHEET_NAME=IS_DEV?'Watch List (dev)':'Watch List';
 async function findSheet(){
-  const q=enc("appProperties has { key='watchlist' and value='1' } and trashed=false");
+  const q=enc(`appProperties has { key='${SHEET_KEY}' and value='1' } and trashed=false`);
   const r=await api(`${DR}/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name)`);
   const f=r.files||[];sid=(f.find(x=>x.id===sid)||f[0]||{}).id||null;store.set('sid',sid);return sid;
 }
@@ -65,12 +81,12 @@ function savePrefs(){clearTimeout(prefT);prefT=setTimeout(async()=>{if(!sid)retu
     try{await api(`${SH}/${sid}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{addSheet:{properties:{title:'Настройки',gridProperties:{frozenRowCount:1}}}}]})});await put()}catch(e2){console.warn('prefs',e2)}}
 },800)}
 async function createSheet(){
-  const s=await api(SH,{method:'POST',body:JSON.stringify({properties:{title:'Watch List'},sheets:[
+  const s=await api(SH,{method:'POST',body:JSON.stringify({properties:{title:SHEET_NAME},sheets:[
     {properties:{sheetId:0,title:'Список',gridProperties:{frozenRowCount:1}}},
     {properties:{sheetId:1,title:'Треки',gridProperties:{frozenRowCount:1}}},
     {properties:{sheetId:2,title:'Справочник',gridProperties:{frozenRowCount:1}}}]})});
   const id=s.spreadsheetId;
-  await api(`${DR}/files/${id}`,{method:'PATCH',body:JSON.stringify({appProperties:{watchlist:'1'}})});
+  await api(`${DR}/files/${id}`,{method:'PATCH',body:JSON.stringify({appProperties:{[SHEET_KEY]:'1'}})});
   await api(`${SH}/${id}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:[
     {range:"'Список'!A1",values:[LIST_H]},{range:"'Треки'!A1",values:[TR_H]},{range:"'Справочник'!A1",values:REF}]})});
   const bold=sh=>({repeatCell:{range:{sheetId:sh,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true},backgroundColor:{red:.93,green:.93,blue:.93}}},fields:'userEnteredFormat(textFormat,backgroundColor)'}});
@@ -88,18 +104,46 @@ const fmtDt=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d
 const posterOf=ext=>{const m=/^shiki:(\d+)$/.exec(ext||'');return m?`https://shikimori.io/system/animes/original/${m[1]}.jpg`:''};
 /* always show the largest size a service offers */
 const bigPoster=u=>String(u||'').replace('/system/animes/preview/','/system/animes/original/').replace(/\/t\/p\/w\d+\//,'/t/p/w780/');
+/* Shikimori gives its current posters (/uploads/poster/…) only through GraphQL; /system/animes/ID.jpg is an older, smaller copy.
+   They are looked up in batches of 50, kept in this browser, and used wherever the sheet has no poster of its own */
+const SHP=store.get('shp',{});
+/* replaced automatically: no poster, the old Shikimori address, or a Hikka one filled in by «Улучшить постеры».
+   A poster picked by hand («Сменить постер») ends with #pick and is always kept */
+const oldShiki=u=>!u||(!/#pick$/.test(u)&&/shikimori\.[a-z]+\/system\/animes\/|cdn\.hikka\.io\//.test(u));
+const shikiPoster=r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m&&oldShiki(String(r.img||'').trim())?SHP[m[1]]||null:null};
+const applyShp=r=>{const sp=shikiPoster(r);if(sp){r.poster=sp.o;r.thumb=sp.m}return r};
+let shpBusy=false;
+async function shpFetch(){
+  if(shpBusy)return;shpBusy=true;let got=0;
+  try{
+    const ids=[...new Set(rows.map(r=>{const m=/^shiki:(\d+)$/.exec(r.ext||'');return m&&oldShiki(String(r.img||'').trim())&&!(m[1] in SHP)?m[1]:null}).filter(Boolean))];
+    for(let i=0;i<ids.length;i+=50){
+      const part=ids.slice(i,i+50);
+      const res=await fetch(`${SHIKI}/api/graphql`,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({query:`{animes(ids:"${part.join(',')}",limit:50){id poster{originalUrl main2xUrl}}}`})});
+      if(!res.ok)break;
+      const d=await res.json();part.forEach(id=>SHP[id]=0);
+      (d.data?.animes||[]).forEach(a=>{const u=a.poster&&a.poster.originalUrl;if(u&&!/missing/.test(u)){SHP[a.id]={o:u,m:a.poster.main2xUrl||u};got++}});
+      store.set('shp',SHP);
+      if(i+50<ids.length)await new Promise(r=>setTimeout(r,1000)); // Shikimori allows 5 requests a second, 90 a minute
+    }
+  }catch(e){console.error(e)}
+  shpBusy=false;
+  if(got){rows.forEach(applyShp);if(cur){cur=groups.find(g=>g.k===cur.k)||cur;if(!editing.size)drawPage()}else if(!['pg','st','ad','lk'].some(c=>document.body.classList.contains(c)))render()}
+}
 async function loadAll(){
   const r=await api(`${SH}/${sid}/values:batchGet?ranges=${enc("'Список'!A1:Z")}&ranges=${enc("'Треки'!A1:Z")}&valueRenderOption=UNFORMATTED_VALUE`);
   const [lv,tv]=r.valueRanges.map(x=>x.values||[]);
   const hd=(lv[0]||[]).map(x=>String(x).trim());cols={};LIST_H.forEach((h,i)=>{const j=hd.indexOf(h);if(j>=0)cols[LIST_K[i]]=j});
   rows=lv.slice(1).map((v,i)=>{const r={_row:i+2};LIST_K.forEach(k=>{r[k]=k in cols?(v[cols[k]]??''):''});
       ['ua','ru','orig','note','ext','status','fmt','cat','part','fr','genres','date'].forEach(k=>r[k]=String(r[k]).trim());
-      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return r})
+      r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return applyShp(r)})
     .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
   const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});
   tracks=tv.slice(1).map(v=>{const x={};TR_K.forEach(k=>x[k]=k in tc2?(v[tc2[k]]??''):'');return x}).filter(x=>x.tid!=='');
   rows.forEach(r=>r.id=+r.id||r.id);tracks.forEach(x=>x.tid=+x.tid||x.tid);
   build();loadedAt=Date.now();
+  setTimeout(shpFetch,0);
 }
 async function addColumn(k){const i=Math.max(...Object.values(cols))+1;await api(`${SH}/${sid}/values/${enc(`'Список'!${colL(i)}1`)}?valueInputOption=RAW`,{method:'PUT',body:JSON.stringify({values:[[LIST_H[LIST_K.indexOf(k)]]]})});cols[k]=i}
 let saveQ=Promise.resolve(),loadedAt=0;
@@ -173,6 +217,14 @@ async function readFile(f){
   out.forEach(r=>{if(+r[0]>=next)next=+r[0]+1});out.forEach(r=>{if(r[0]===''){r[0]=next++}});
   const TT=aoa('Треки');let tr=[];if(TT&&TT.length){const th=TT[0].map(x=>String(x).trim()),tx=TR_H.map(h=>th.indexOf(h));if(tx[0]>=0)tr=TT.slice(1).filter(r=>r[tx[0]]!=='').map(r=>TR_H.map((h,i)=>tx[i]>=0?r[tx[i]]:''))}
   return {name:f.name,list:out,tracks:tr};
+}
+/* test build: start from a copy of the main sheet; the main sheet itself is not changed */
+async function copyMain(){
+  const r=await api(`${DR}/files?q=${enc("appProperties has { key='watchlist' and value='1' } and trashed=false")}&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)`);
+  const main=(r.files||[])[0];if(!main)throw new Error('no main sheet');
+  const c=await api(`${DR}/files/${main.id}/copy?fields=id`,{method:'POST',body:JSON.stringify({name:SHEET_NAME})});
+  await api(`${DR}/files/${c.id}`,{method:'PATCH',body:JSON.stringify({appProperties:{watchlist:null,watchlist_dev:'1'}})});
+  sid=c.id;store.set('sid',sid);return c.id;
 }
 async function doImport(){
   const id=await createSheet();

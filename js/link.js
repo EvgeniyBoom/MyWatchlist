@@ -51,6 +51,12 @@ async function shikiGet(path){
   }
   throw new Error('busy');
 }
+async function shikiGenres(id){
+  const r = await fetch(`${SHIKI}/api/graphql`, {method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({query:`{animes(ids:"${+id}"){genres{name}}}`})});
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json(); return ((d.data?.animes || [])[0]?.genres || []).map(g => g.name);
+}
 /* write fields of many entries: [{id, patch}] */
 async function batchWrite(list){
   await loadAll();
@@ -167,7 +173,10 @@ async function fetchData(r, cache){
     try {
       const a = cache[ext] || (cache[ext] = await shikiGet(`animes/${m[1]}`));
       const u = a.image && (a.image.original || '');
-      return {genres:(a.genres || []).map(g => g.name).filter(g => !DEMO.has(g)).join(', '), date:a.aired_on || '',
+      let gs = (a.genres || []).map(g => g.name);
+      // newer titles often have no genres in the REST API yet, while GraphQL already has them
+      if (!gs.length) gs = await shikiGenres(m[1]).catch(() => []);
+      return {genres:gs.filter(g => !DEMO.has(g)).join(', '), date:a.aired_on || '',
         img:!r.img && /\/uploads\//.test(u) ? SHIKI + u.replace(/\?.*$/, '') : ''};
     } catch (e) { if (e.message !== '404') throw e; m = [0, m[1]]; } // removed from Shikimori: ask Hikka below
   }
@@ -190,6 +199,21 @@ async function fetchData(r, cache){
     return out;
   }
   return null;
+}
+/* fill in missing genres and release date of a few entries without the wizard; each entry is tried once a visit */
+const adTried = new Set();
+async function autoData(list){
+  const upd = [], cache = {};
+  for (const r of list) {
+    if (adTried.has(r.id)) continue; adTried.add(r.id);
+    try {
+      const d = await fetchData(r, cache); if (!d) continue;
+      const patch = {}; if (!r.genres && d.genres) patch.genres = d.genres; if (!r.date && d.date) patch.date = d.date;
+      if (Object.keys(patch).length) upd.push({id:r.id, patch});
+    } catch (e) { console.warn('data', e); }
+  }
+  if (!upd.length) return false;
+  try { await batchWrite(upd); return true; } catch (e) { console.error(e); return false; }
 }
 async function runData(run){
   if (run !== lkRun) return;
@@ -241,7 +265,7 @@ async function saveMerge(){
 }
 
 /* ---------- posters: Shikimori keeps them small (225×320); Hikka has the larger MyAnimeList ones ---------- */
-const posterTargets = () => rows.filter(r => (shikiId(r) || /^mal:/.test(r.ext)) && (!r.img || /shikimori\./.test(r.img)));
+const posterTargets = () => rows.filter(r => ((shikiId(r) && !SHP[shikiId(r)]) || /^mal:/.test(r.ext)) && (!r.img || /shikimori\./.test(r.img)));
 async function runPosters(run){
   const list = posterTargets(), upd = [], seen = {};
   Object.assign(lk, {step:5, state:'run', done:0, total:list.length, got:0}); drawLink();

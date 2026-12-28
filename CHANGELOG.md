@@ -4,6 +4,21 @@ All notable changes to MyWatchlist. Versions follow [semver](https://semver.org)
 
 **🇬🇧 English** · Русский и українська ниже каждой версии
 
+## [0.10.1] - 2026-12-28
+
+- Search keeps working when Shikimori or Hikka is briefly busy: a failed source is retried, and results from the other one are shown.
+- Anime posters use Shikimori's current images everywhere, also in place of those filled in by «Better anime posters»; a poster picked by hand is kept. The grid loads a lighter size.
+- A short note can be written when adding a title and when editing an entry; it stands out on the title page.
+- Seasons, films and OVAs of a title are ordered by release date.
+- Every title shows its episode count; missing genres and release dates are fetched and saved by themselves when a title is opened.
+- While the site is in use, the Google sign-in is renewed by itself on a click shortly before its hour runs out.
+- Source links open the real Shikimori and Hikka pages.
+- The test build under /dev/ has its own sheet, «Watch List (dev)», which can start as a copy of the main one.
+
+**RU.** Поиск не ломается, если Shikimori или Hikka на секунду заняты: запрос повторяется, а результаты второго источника показываются. Постеры аниме везде актуальные с Shikimori, в том числе вместо подставленных «Улучшить постеры»; выбранный вручную постер сохраняется. В сетке облегчённый размер. При добавлении и редактировании можно написать короткую заметку для себя, она выделена на странице тайтла. Сезоны, фильмы и OVA идут по дате выхода. У каждого тайтла видно число серий, а недостающие жанры и дата выхода подтягиваются и сохраняются сами при открытии тайтла. Пока сайтом пользуются, вход Google продлевается сам по клику незадолго до конца часа. Ссылки ведут на настоящие страницы Shikimori и Hikka. У тестовой сборки /dev/ своя таблица «Watch List (dev)», её можно создать копией основной.
+
+**UK.** Пошук не ламається, якщо Shikimori чи Hikka на секунду зайняті: запит повторюється, а результати другого джерела показуються. Постери аніме скрізь актуальні з Shikimori, зокрема замість підставлених «Покращити постери»; вибраний вручну постер зберігається. У сітці полегшений розмір. Під час додавання й редагування можна написати коротку нотатку для себе, вона виділена на сторінці тайтлу. Сезони, фільми й OVA йдуть за датою виходу. Кожен тайтл показує кількість серій, а відсутні жанри й дата виходу підтягуються й зберігаються самі під час відкриття тайтлу. Поки сайтом користуються, вхід Google подовжується сам за кліком незадовго до кінця години. Посилання ведуть на справжні сторінки Shikimori та Hikka. Тестова збірка /dev/ має власну таблицю «Watch List (dev)», її можна створити копією основної.
+
 ## [0.10.0] — 2026-12-28
 
 Open to everyone.
@@ -37,5 +52,6 @@ First numbered version (beta). Everything built so far:
 
 **UK.** Перша версія з номером (бета): усе, що зроблено досі. Вхід через Google і таблиця на твоєму Диску, імпорт із файлу, три мови, франшизи з перемикачем сезонів, пошук і додавання з Shikimori, Hikka та TMDB, майстер «Перевірка даних», чіткі постери, категорії, вкладки, сторінки, налаштування в таблиці (розміри окремо для телефона й комп’ютера), власна адреса, автотести.
 
+[0.10.1]: https://github.com/EvgeniyBoom/MyWatchlist/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.10.0
 [0.9.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.9.0

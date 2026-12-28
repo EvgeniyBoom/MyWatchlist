@@ -21,6 +21,8 @@ function openAdd(linkK, fixId){
 }
 
 async function jget(url){ const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+/* a busy source (Shikimori allows 5 requests a second) gets one more try after a short pause */
+async function jretry(url){ try { return await jget(url); } catch (e) { await new Promise(r => setTimeout(r, 700)); return jget(url); } }
 const tmdbLang = () => ({uk:'uk-UA', ru:'ru-RU', en:'en-US'})[lang];
 
 async function runSearch(){
@@ -31,11 +33,14 @@ async function runSearch(){
     let res;
     if (adds.src === 'anime') {
       // Shikimori hides some titles (e.g. Girls/Boys Love), so Hikka results are mixed in too
-      const [d, hk] = await Promise.all([jget(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`),
-        PROXY ? jget(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => ({})) : {}]);
-      res = d.map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
+      // one source failing is not a failed search: show what the other one found
+      let [d, hk] = await Promise.all([jretry(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`).catch(() => null),
+        PROXY ? jretry(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => null) : {}]);
+      if (!d && !hk) throw new Error('search');
+      res = (d||[]).map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
         kind:a.kind, fmt:KIND[a.kind]||'', year:(a.aired_on||'').slice(0,4), eps:a.episodes||a.episodes_aired||0,
         img:a.image?.preview ? SHIKI + a.image.preview.replace(/\?.*$/,'') : '', big:a.image?.original ? SHIKI + a.image.original.replace(/\?.*$/,'') : ''}));
+      hk = hk || {};
       const have = new Set(res.map(x => x.id));
       res.forEach(x => { const h = (hk.list||[]).find(a => a.mal_id === x.id); if (h) x.ua = h.title_ua || ''; });
       (hk.list||[]).filter(a => a.mal_id && !have.has(a.mal_id)).forEach(a => res.push({src:'hikka', id:a.mal_id, ext:'mal:'+a.mal_id,
@@ -61,7 +66,7 @@ async function runSearch(){
       }
     } else {
       if (!PROXY) throw new Error('noproxy');
-      const d = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
+      const d = await jretry(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
       res = (d.results||[]).filter(x => x.media_type==='movie' || x.media_type==='tv').slice(0,16).map(x => ({
         src:'tmdb', id:x.id, mt:x.media_type, ext:`tmdb:${x.media_type}:${x.id}`, title:x.title||x.name||'',
         orig:x.original_title||x.original_name||'', ru:'', ua:'', fmt:x.media_type==='movie'?'Фильм':'Сериал',
@@ -179,6 +184,7 @@ function drawAdd(keepFocus){
     </div>
     <div class="lab">${L.stl}</div><div class="sts">${STATUSES.map(s => `<button data-ast="${s}" style="--sc:${SC[s]}" class="${P.status===s?'on':''}">${L.st[s]}</button>`).join('')}</div>
     <div class="lab">${L.rtl}</div><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-ar="${n}" class="${+P.rating===n?'on':''}">${n}</button>`).join('')}<button data-ar="" aria-label="clear">✕</button></div>
+    <div class="lab">${L.note}</div><textarea class="nt" id="f-note" data-f="note" rows="2" maxlength="500" placeholder="${esc(L.notePh)}">${esc(P.note||'')}</textarea>
     <div class="cfm"><span>${P.manual ? L.manualHint : L.addReady}</span><button class="btn p" id="ago" ${P.loading||!(P.ua||P.ru||P.orig)?'disabled':''}>${L.addBtn}</button><button class="btn" id="acancel">${L.cancel}</button></div>
     </div></div>`;
   ['f-cat','f-fmt'].forEach(id => dd($(id)));
@@ -205,7 +211,7 @@ async function commitAdd(){
     // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
     const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
-      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:'', ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : P.big && !/\/system\/animes\//.test(P.big) ? P.big : '', fr}));
+      status:P.status, rating:P.rating===''?'':+P.rating, changed:fmtDt(Date.now()), note:String(P.note||'').trim(), ext, img:/^(tmdb|mal):/.test(ext) || !ext ? (P.img || '') : P.big && !/\/system\/animes\//.test(P.big) ? P.big : '', fr}));
     if (vals[0].img && !('img' in cols)) await addColumn('img');
     if (fr && !('fr' in cols)) await addColumn('fr');
     const width = Math.max(...Object.values(cols)) + 1;
