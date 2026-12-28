@@ -199,3 +199,4 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .pager button.on{background:var(--acc,#e5484d);border-color:var(--acc,#e5484d);color:#fff;font-weight:600}
 .pager button:disabled{opacity:.35;cursor:default}
 .pager .gap{align-self:center;padding:0 2px;opacity:.6}
+@media(max-width:520px){.pager{flex-wrap:nowrap;gap:4px;margin-bottom:84px}.pager button{min-width:32px;height:36px;padding:0 6px;border-radius:9px}.pager .gap{padding:0}}

@@ -127,7 +127,7 @@ function render(){
 let gridCols=0;
 addEventListener('resize',()=>{clearTimeout(drawPager.t);drawPager.t=setTimeout(()=>{if(!perPage||document.body.classList.contains('pg'))return;const c=getComputedStyle($('grid')).gridTemplateColumns.split(' ').filter(Boolean).length;if(c&&c!==gridCols)render()},200)});
 function drawPager(n){const L=t(),el=$('pager');if(n<2){el.innerHTML='';return}
-  const set=new Set([1,n]);for(let i=pgN-2;i<=pgN+2;i++)if(i>0&&i<=n)set.add(i);const ps=[...set].sort((a,b)=>a-b);let h='',prev=0;
+  const set=new Set([1,n]);const rad=innerWidth<520?1:2;for(let i=pgN-rad;i<=pgN+rad;i++)if(i>0&&i<=n)set.add(i);const ps=[...set].sort((a,b)=>a-b);let h='',prev=0;
   ps.forEach(p=>{if(p-prev>1)h+='<span class="gap">…</span>';h+=`<button data-pg="${p}" class="${p===pgN?'on':''}">${p}</button>`;prev=p});
   el.innerHTML=`<button data-pg="${pgN-1}" ${pgN===1?'disabled':''} aria-label="${L.pPrev}">‹</button>${h}<button data-pg="${pgN+1}" ${pgN===n?'disabled':''} aria-label="${L.pNext}">›</button>`}
 let selId=null,delArm=null,nameEd=false,pp=null;
