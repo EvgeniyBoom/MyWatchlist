@@ -85,19 +85,22 @@ function gChanged(g){return Math.max(...g.rows.map(r=>r.t||0))}
 function renderChrome(){
   document.documentElement.lang=lang==='uk'?'uk':lang;
   $('t-title').innerHTML=t().title;$('reauth-t').textContent=t().reauth;$('reauth-b').textContent=t().cont;$('q').placeholder=t().search;
-  $('t-demo').textContent=t().demo;$('add-t').textContent=t().addBtn;$('add').setAttribute('aria-label',t().addBtn);
-  const cv=$('cat').value;
-  $('cat').innerHTML=`<option value="">${t().allcat}</option>`+Object.keys(t().cat).map(c=>`<option value="${c}">${t().cat[c]}</option>`).join('');$('cat').value=cv;
+  $('t-demo').textContent=t().demo;
   const sv=$('sort').value||store.get('sort','recent');
-  $('sort').innerHTML=Object.entries(t().sort).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('sort').value=sv;dd($('cat'));dd($('sort'));
+  $('sort').innerHTML=Object.entries(t().sort).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('sort').value=sv;dd($('sort'));
 }
-function renderTabs(){
-  const cnt=s=>groups.filter(g=>s==='all'?true:s==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===s)).length;
+/* category row: Всё · Аниме · Фильмы · Сериалы · Мультфильмы (empty ones hidden) */
+function renderCats(){const L=t(),n=c=>groups.filter(g=>!c||g.head.cat===c).length;
+  const cs=['',...Object.keys(L.cat)].filter(c=>!c||n(c)||c===catF);
+  $('cats').innerHTML=cs.map(c=>`<button class="${c===catF?'on':''}" data-c="${esc(c)}">${esc(c?L.cat[c]:L.catAll)}<span>${n(c)}</span></button>`).join('')}
+function renderTabs(){renderCats();
+  const inCat=groups.filter(g=>!catF||g.head.cat===catF);
+  const cnt=s=>inCat.filter(g=>s==='all'?true:s==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===s)).length;
   $('tabs').innerHTML=[['all',t().all],...STATUSES.map(s=>[s,t().st[s]]),['check',t().check]].map(([k,l])=>
     `<button class="tab ${k==='check'?'warn':''} ${k===tab?'on':''}" data-v="${k}">${esc(l)}<span>${cnt(k)}</span></button>`).join('');
 }
 function render(){
-  const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,sort=$('sort').value;
+  const q=$('q').value.trim().toLowerCase(),cat=catF,sort=$('sort').value;
   let list=groups.filter(g=>
     (tab==='all'||(tab==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===tab)))&&
     (!cat||g.head.cat===cat)&&
@@ -109,9 +112,11 @@ function render(){
   /* round the page to whole rows, so only the last page can end with a short row */
   gridCols=Math.max(1,getComputedStyle($('grid')).gridTemplateColumns.split(' ').filter(Boolean).length);
   const per=perPage?Math.ceil(perPage/gridCols)*gridCols:0;
-  const pages=per?Math.max(1,Math.ceil(list.length/per)):1;if(pgN>pages)pgN=pages;if(pgN<1)pgN=1;
-  drawPager(pages);if(per)list=list.slice((pgN-1)*per,pgN*per);
-  $('grid').innerHTML=list.length?list.map(g=>{
+  /* the first page starts with the «+ Добавить» tile, so it holds one title less */
+  const pages=per?Math.max(1,Math.ceil((list.length+1)/per)):1;if(pgN>pages)pgN=pages;if(pgN<1)pgN=1;
+  drawPager(pages);if(per)list=pgN===1?list.slice(0,per-1):list.slice((pgN-1)*per-1,pgN*per-1);
+  const addTile=pgN===1?`<button class="c addc" id="addc"><div class="ph"><b>+</b><span>${esc(t().addBtn)}</span></div></button>`:'';
+  $('grid').innerHTML=addTile+list.map(g=>{
     const h=g.head,st=gStatus(g),L=t(),n=g.rows.length,done=g.rows.filter(r=>r.status==='Просмотрено').length;
     const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),yearOf(h.date)].filter(Boolean).join(' · ');
     const rs=g.rows.map(r=>+r.rating).filter(Boolean),lo=Math.min(...rs),hi=Math.max(...rs);
@@ -121,7 +126,7 @@ function render(){
       <div class="ph"><i>${esc(nameOf(h).slice(0,1))}</i>${h.poster?`<img loading="lazy" alt="" src="${esc(h.poster)}" data-pm="${h.id}">`:''}
       ${rs.length?`<span class="rt">★ ${lo===hi?hi:lo+'–'+hi}</span>`:''}${g.rows.some(isCheck)?'<span class="ck"></span>':''}</div>
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
-      <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
+      <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join('')+(list.length?'':`<div class="empty">${t().empty}</div>`);
 }
 /* page numbers under the grid: 1 … 4 5 [6] 7 8 … 20 */
 let gridCols=0;

@@ -53,10 +53,10 @@ $('sbody').addEventListener('click',async e=>{
 });
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);pgN=1;renderTabs();render()};
 $('pager').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b||b.disabled)return;pgN=+b.dataset.pg;render();scrollTo(0,0)};
-$('grid').onclick=e=>{const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
-['q','cat'].forEach(i=>$(i).addEventListener('input',()=>{pgN=1;render()}));
+$('grid').onclick=e=>{if(e.target.closest('#addc')){openAdd();return}const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
+$('q').addEventListener('input',()=>{pgN=1;render()});
+$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;catF=b.dataset.c;store.set('catf',catF);pgN=1;renderTabs();render()};
 $('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);savePrefs();pgN=1;render()});
-$('add').onclick=()=>openAdd();
 $('pbody').addEventListener('click',e=>{
   const norm=(k,v)=>k==='rating'?(+v||''):v;
   const setP=(id,k,v)=>{const row=rows.find(x=>x.id==id),d={...(pend[id]||{})};if(norm(k,row[k])===norm(k,v))delete d[k];else d[k]=norm(k,v);if(Object.keys(d).length)pend[id]=d;else delete pend[id];drawPage()};
