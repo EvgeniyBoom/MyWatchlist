@@ -188,3 +188,6 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 .mv select{width:100%;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .acts .btn.p{color:var(--bg)}
 .sl button{max-width:min(280px,100%)}.sl button span.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* phone: big poster on top, everything else full width below */
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"p" "i" "t";row-gap:18px;padding-top:20px}
+.hero .hp{justify-self:center;width:min(68vw,300px)}.hi{text-align:left}.hero h2{font-size:26px;text-align:center}.bdw{height:520px}}
