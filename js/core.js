@@ -21,7 +21,8 @@ const store={get(k,d){try{const v=localStorage.getItem('wl.'+k);return v==null?d
 let lang=store.get('ui','en'),names=store.get('names',null)||({uk:'ua',ru:'ru',en:'orig'})[lang];
 let tracks=[],pend={},editing=new Set();let tab=store.get('tab','Смотрю'),rows=[],groups=[],cur=null;
 const t=()=>T[lang];
-let gsize=store.get('size','m'),wide=store.get('wide',false);
+const DEV=matchMedia('(max-width:700px)').matches?'m':'d';
+let gsize=store.get('size','m'),wide=store.get('wide',false),perPage=store.get('per',DEV==='m'?24:48),pgN=1;
 function applyLayout(){document.documentElement.dataset.size=gsize;document.documentElement.classList.toggle('wide',wide)}
 applyLayout();
 const isCheck=r=>/^проверить/.test(r.note);

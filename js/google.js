@@ -40,21 +40,26 @@ async function findSheet(){
   const r=await api(`${DR}/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name)`);
   const f=r.files||[];sid=(f.find(x=>x.id===sid)||f[0]||{}).id||null;store.set('sid',sid);return sid;
 }
-/* settings follow the account: kept in the sheet «Настройки» (Ключ | Значение) */
-const PREF_K=['ui','names','size','wide','sort'];let prefT=null;
-const prefVals=()=>({ui:lang,names,size:gsize,wide:wide?'true':'false',sort:store.get('sort','recent')});
+/* settings follow the account: kept in the sheet «Настройки» (Ключ | Значение).
+   ui, names, sort are shared; size, wide, per are kept per device type (.m phone, .d computer) */
+const PREF_S=['ui','names','sort'],PREF_D=['size','wide','per'];let prefT=null,prefRemote={};
 async function loadPrefs(){
-  let r;try{r=await api(`${SH}/${sid}/values/${enc("'Настройки'!A1:B30")}?valueRenderOption=UNFORMATTED_VALUE`)}catch(e){return e.status===400?false:null}
-  const v={};(r.values||[]).slice(1).forEach(([k,x])=>{if(PREF_K.includes(k)&&x!==''&&x!=null)v[k]=String(x)});
+  let r;try{r=await api(`${SH}/${sid}/values/${enc("'Настройки'!A1:B40")}?valueRenderOption=UNFORMATTED_VALUE`)}catch(e){return e.status===400?false:null}
+  prefRemote={};(r.values||[]).slice(1).forEach(([k,x])=>{if(k&&x!==''&&x!=null)prefRemote[String(k)]=String(x)});
+  const v={},g=k=>prefRemote[k+'.'+DEV]??prefRemote[k];[...PREF_S,...PREF_D].forEach(k=>{if(g(k)!=null)v[k]=g(k)});
   if(v.ui&&T[v.ui]){lang=v.ui;store.set('ui',lang)}
   if(['ua','ru','orig'].includes(v.names)){names=v.names;store.set('names',names)}
   if(['s','m','l'].includes(v.size)){gsize=v.size;store.set('size',gsize)}
   if(v.wide){wide=v.wide.toLowerCase()==='true';store.set('wide',wide)}
+  if(v.per&&+v.per>=0){perPage=+v.per;store.set('per',perPage)}
   if(v.sort&&T.en.sort[v.sort])store.set('sort',v.sort);
   applyLayout();return Object.keys(v).length>0;
 }
 function savePrefs(){clearTimeout(prefT);prefT=setTimeout(async()=>{if(!sid)return;
-  const p=prefVals(),values=[['Ключ','Значение'],...PREF_K.map(k=>[k,p[k]])];
+  const p={...prefRemote,ui:lang,names,sort:store.get('sort','recent')};
+  p['size.'+DEV]=gsize;p['wide.'+DEV]=wide?'true':'false';p['per.'+DEV]=String(perPage);PREF_D.forEach(k=>delete p[k]);prefRemote=p;
+  const keys=[...PREF_S,...['m','d'].flatMap(d=>PREF_D.map(k=>k+'.'+d))].filter(k=>p[k]!=null);
+  const values=[['Ключ','Значение'],...keys.map(k=>[k,p[k]])];while(values.length<40)values.push(['','']);
   const put=()=>api(`${SH}/${sid}/values/${enc("'Настройки'!A1")}?valueInputOption=RAW`,{method:'PUT',body:JSON.stringify({values})});
   try{await put()}catch(e){if(e.status!==400)return;
     try{await api(`${SH}/${sid}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{addSheet:{properties:{title:'Настройки',gridProperties:{frozenRowCount:1}}}}]})});await put()}catch(e2){console.warn('prefs',e2)}}

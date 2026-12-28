@@ -191,3 +191,11 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 /* phone: big poster on top, everything else full width below */
 @media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"p" "i" "t";row-gap:18px;padding-top:20px}
 .hero .hp{justify-self:center;width:min(68vw,300px)}.hi{text-align:left}.hero h2{font-size:26px;text-align:center}.bdw{height:520px}}
+
+/* pager */
+.pager{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:24px 0 8px}
+.pager:empty{display:none}
+.pager button{min-width:38px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;font:inherit;cursor:pointer}
+.pager button.on{background:var(--acc,#e5484d);border-color:var(--acc,#e5484d);color:#fff;font-weight:600}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager .gap{align-self:center;padding:0 2px;opacity:.6}

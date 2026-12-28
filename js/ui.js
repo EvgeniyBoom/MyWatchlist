@@ -106,6 +106,8 @@ function render(){
   const cmp={recent:(a,b)=>gAdded(b)-gAdded(a),changed:(a,b)=>gChanged(b)-gChanged(a)||gAdded(b)-gAdded(a),rating:(a,b)=>gRating(b)-gRating(a),
     title:(a,b)=>nameOf(a.head).localeCompare(nameOf(b.head),lang)}[sort];
   list.sort(cmp);
+  const pages=perPage?Math.max(1,Math.ceil(list.length/perPage)):1;if(pgN>pages)pgN=pages;if(pgN<1)pgN=1;
+  drawPager(pages);if(perPage)list=list.slice((pgN-1)*perPage,pgN*perPage);
   $('grid').innerHTML=list.length?list.map(g=>{
     const h=g.head,st=gStatus(g),L=t(),n=g.rows.length,done=g.rows.filter(r=>r.status==='Просмотрено').length;
     const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),yearOf(h.date)].filter(Boolean).join(' · ');
@@ -118,6 +120,11 @@ function render(){
       ${n>1?`<div class="bar">${g.rows.map(r=>`<i style="--sc:${SC[r.status]||'#999'}"></i>`).join('')}</div>`:''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
+/* page numbers under the grid: 1 … 4 5 [6] 7 8 … 20 */
+function drawPager(n){const L=t(),el=$('pager');if(n<2){el.innerHTML='';return}
+  const set=new Set([1,n]);for(let i=pgN-2;i<=pgN+2;i++)if(i>0&&i<=n)set.add(i);const ps=[...set].sort((a,b)=>a-b);let h='',prev=0;
+  ps.forEach(p=>{if(p-prev>1)h+='<span class="gap">…</span>';h+=`<button data-pg="${p}" class="${p===pgN?'on':''}">${p}</button>`;prev=p});
+  el.innerHTML=`<button data-pg="${pgN-1}" ${pgN===1?'disabled':''} aria-label="${L.pPrev}">‹</button>${h}<button data-pg="${pgN+1}" ${pgN===n?'disabled':''} aria-label="${L.pNext}">›</button>`}
 let selId=null,delArm=null,nameEd=false,pp=null;
 /* a key that puts an entry into a title of its own */
 const SOLO=r=>r.ext&&!groups.some(g=>g.k===r.ext&&g.rows.some(x=>x!==r))?'':'solo:'+r.id;
@@ -146,14 +153,16 @@ function drawPrefs(){
   $('sbody').innerHTML=`<div class="set"><h2>${L.settings}</h2>
     <div class="fld"><label for="s-ui">${L.uiLang}</label><select id="s-ui">${[['uk','Українська'],['ru','Русский'],['en','English']].map(([k,l])=>`<option value="${k}" ${k===lang?'selected':''}>${l}</option>`).join('')}</select></div>
     <div class="fld"><label for="s-nl">${L.namesLang}</label><select id="s-nl">${[['ua','Українська'],['ru','Русский'],['orig','Original (romaji)']].map(([k,l])=>`<option value="${k}" ${k===names?'selected':''}>${l}</option>`).join('')}</select><p>${L.namesHint}</p></div>
+    <h3>${L.devH}</h3><p class="small">${L.devHint(DEV)}</p>
     <div class="fld"><label for="s-sz">${L.gridSize}</label><select id="s-sz">${['s','m','l'].map(k=>`<option value="${k}" ${k===gsize?'selected':''}>${L.sizes[k]}</option>`).join('')}</select></div>
     <div class="fld"><label for="s-wd">${L.pageW}</label><select id="s-wd">${['c','w'].map(k=>`<option value="${k}" ${k===(wide?'w':'c')?'selected':''}>${L.widths[k]}</option>`).join('')}</select></div>
+    <div class="fld"><label for="s-pp">${L.perPage}</label><select id="s-pp">${[12,24,48,96,0].map(k=>`<option value="${k}" ${k===perPage?'selected':''}>${k||L.perAll}</option>`).join('')}</select></div>
     <div class="later"><h3>${L.acc}</h3>${me?`<p>${L.signedAs} <b>${esc(me.emailAddress||me.displayName||'')}</b></p>`:''}
     <div class="acts"><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(sid||'')}" target="_blank" rel="noopener">${L.openSheet} ↗</a><button class="btn" id="s-reload">${L.reload}</button><button class="btn" id="s-out">${L.signout}</button></div>
     <h3>${L.lkTitle}</h3><p>${L.lkPref}</p><div class="acts"><a class="btn" href="#link">${L.lkOpen}</a></div>
     <h3>${L.imp}</h3><p>${L.impHint}</p>
     <h3>${L.srcH}</h3><p>${L.srcT} <a href="https://shikimori.one" target="_blank" rel="noopener">Shikimori</a>, <a href="https://hikka.io" target="_blank" rel="noopener">Hikka</a>, <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p><p class="tmdb"><a href="https://www.themoviedb.org" target="_blank" rel="noopener" aria-label="TMDB"><svg viewBox="0 0 120 16" width="96" height="13" aria-hidden="true"><defs><linearGradient id="tg"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><rect width="120" height="16" rx="8" fill="url(#tg)"/><text x="60" y="12" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="11" fill="#0d253f">TMDB</text></svg></a> This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div></div>`;
-  dd($('s-ui'));dd($('s-sz'));dd($('s-wd'));dd($('s-nl'));
+  dd($('s-ui'));dd($('s-sz'));dd($('s-wd'));dd($('s-nl'));dd($('s-pp'));
 }
 function drawPage(){
   const g=cur,h=g.head,L=t(),n=g.rows.length,st=gStatus(g);

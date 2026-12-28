@@ -44,16 +44,18 @@ $('sbody').addEventListener('change',e=>{
   if(e.target.id==='s-nl'){names=e.target.value;store.set('names',names)}
   if(e.target.id==='s-sz'){gsize=e.target.value;store.set('size',gsize);applyLayout()}
   if(e.target.id==='s-wd'){wide=e.target.value==='w';store.set('wide',wide);applyLayout()}
+  if(e.target.id==='s-pp'){perPage=+e.target.value;store.set('per',perPage);pgN=1}
   renderChrome();renderTabs();drawPrefs();savePrefs();toast(t().prefSaved);
 });
 $('sbody').addEventListener('click',async e=>{
   if(e.target.id==='s-out')signOut();
   if(e.target.id==='s-reload'){await refresh();toast(t().reloaded)}
 });
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);renderTabs();render()};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.v;store.set('tab',tab);pgN=1;renderTabs();render()};
+$('pager').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b||b.disabled)return;pgN=+b.dataset.pg;render();scrollTo(0,0)};
 $('grid').onclick=e=>{const c=e.target.closest('.c');if(c)openCard(c.dataset.k)};
-['q','cat'].forEach(i=>$(i).addEventListener('input',render));
-$('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);savePrefs();render()});
+['q','cat'].forEach(i=>$(i).addEventListener('input',()=>{pgN=1;render()}));
+$('sort').addEventListener('input',()=>{store.set('sort',$('sort').value);savePrefs();pgN=1;render()});
 $('add').onclick=()=>openAdd();
 $('pbody').addEventListener('click',e=>{
   const norm=(k,v)=>k==='rating'?(+v||''):v;
