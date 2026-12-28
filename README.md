@@ -19,6 +19,10 @@ A tracker for the anime, films and series you have watched: statuses, ratings, s
 
 Found a bug or have an idea? Open an issue in [Issues](https://github.com/EvgeniyBoom/MyWatchlist/issues). All you need is a GitHub account.
 
+### Tests
+
+Automated browser tests run on GitHub for every change. They use made-up data and fake Google and proxy responses, so no account is needed. To run them locally: `npm install`, then `npm test`.
+
 ### License
 
 The source code is published for viewing only, under the [PolyForm Strict License 1.0.0](LICENSE.md). You may use it only for noncommercial purposes. You may not distribute it, change it, or make new works based on it. For any other use, ask for permission in [Issues](https://github.com/EvgeniyBoom/MyWatchlist/issues). Data from Shikimori, Hikka and TMDB stays subject to their own terms.
@@ -42,6 +46,10 @@ The source code is published for viewing only, under the [PolyForm Strict Licens
 
 Нашёл ошибку или есть идея? Создай задачу в [Issues](https://github.com/EvgeniyBoom/MyWatchlist/issues). Нужен только аккаунт GitHub.
 
+### Тесты
+
+Автотесты в браузере запускаются на GitHub при каждом изменении. Они работают на выдуманных данных и подменяют ответы Google и прокси, поэтому аккаунт не нужен. Запуск у себя: `npm install`, затем `npm test`.
+
 ### Лицензия
 
 Исходный код опубликован только для просмотра, по лицензии [PolyForm Strict License 1.0.0](LICENSE.md). Использовать его можно только в некоммерческих целях. Распространять, изменять и создавать на его основе новые работы нельзя. Для любого другого использования запроси разрешение в [Issues](https://github.com/EvgeniyBoom/MyWatchlist/issues). На данные Shikimori, Hikka и TMDB распространяются их собственные условия. Юридическую силу имеет английский текст лицензии.
@@ -64,6 +72,10 @@ The source code is published for viewing only, under the [PolyForm Strict Licens
 ### Ідеї та помилки
 
 Знайшов помилку чи маєш ідею? Створи задачу в [Issues](https://github.com/EvgeniyBoom/MyWatchlist/issues). Потрібен лише акаунт GitHub.
+
+### Тести
+
+Автотести в браузері запускаються на GitHub при кожній зміні. Вони працюють на вигаданих даних і підміняють відповіді Google та проксі, тому акаунт не потрібен. Запуск у себе: `npm install`, потім `npm test`.
 
 ### Ліцензія
 

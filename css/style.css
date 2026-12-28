@@ -49,7 +49,7 @@ main{padding:14px var(--px) 90px}
 .addc .ph b::after{transform:translate(-50%,-50%) rotate(90deg)}
 /* the circle sits in the exact centre, the label hangs below it */
 .addc .ph span{position:absolute;left:0;right:0;top:calc(50% + 40px);text-align:center;font-weight:700;font-size:15px}
-.addc:hover .ph{border-color:var(--acc);border-style:solid;background:color-mix(in srgb,var(--acc) 11%,transparent)!important}.addc:hover .ph b{background:var(--acc);color:#fff;border-color:var(--acc);transform:scale(1.06)}
+.addc:hover .ph{border-color:var(--acc);border-style:solid;background:color-mix(in srgb,var(--acc) 11%,transparent)!important}.addc:hover .ph b{background:var(--acc);color:#fff;border-color:var(--acc)}
 @media(max-width:600px){.cats{gap:16px}.cats button{font-size:15px}}
 #page,#prefs,#addp,#linkp{display:none}body.pg #page,body.st #prefs,body.ad #addp,body.lk #linkp{display:block}body.pg #listv,body.pg #add,body.st #listv,body.st #add,body.ad #listv,body.ad #add,body.lk #listv,body.lk #add{display:none}
 .gear{border:0;background:var(--chip);border-radius:12px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
