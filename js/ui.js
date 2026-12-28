@@ -106,8 +106,11 @@ function render(){
   const cmp={recent:(a,b)=>gAdded(b)-gAdded(a),changed:(a,b)=>gChanged(b)-gChanged(a)||gAdded(b)-gAdded(a),rating:(a,b)=>gRating(b)-gRating(a),
     title:(a,b)=>nameOf(a.head).localeCompare(nameOf(b.head),lang)}[sort];
   list.sort(cmp);
-  const pages=perPage?Math.max(1,Math.ceil(list.length/perPage)):1;if(pgN>pages)pgN=pages;if(pgN<1)pgN=1;
-  drawPager(pages);if(perPage)list=list.slice((pgN-1)*perPage,pgN*perPage);
+  /* round the page to whole rows, so only the last page can end with a short row */
+  gridCols=Math.max(1,getComputedStyle($('grid')).gridTemplateColumns.split(' ').filter(Boolean).length);
+  const per=perPage?Math.ceil(perPage/gridCols)*gridCols:0;
+  const pages=per?Math.max(1,Math.ceil(list.length/per)):1;if(pgN>pages)pgN=pages;if(pgN<1)pgN=1;
+  drawPager(pages);if(per)list=list.slice((pgN-1)*per,pgN*per);
   $('grid').innerHTML=list.length?list.map(g=>{
     const h=g.head,st=gStatus(g),L=t(),n=g.rows.length,done=g.rows.filter(r=>r.status==='Просмотрено').length;
     const meta=[L.cat[h.cat]||h.cat,n>1?L.seasons(n):(L.fmt[h.fmt]||h.fmt),yearOf(h.date)].filter(Boolean).join(' · ');
@@ -121,6 +124,8 @@ function render(){
       <h3>${esc(nameOf(h))}</h3><p>${esc(meta)}</p><div class="info"><span class="pill" style="--sc:${SC[st]||'#999'}">${esc(stTxt)}</span>${rs.length&&rs.length<n?`<span class="score none">★ ${rs.length}/${n}</span>`:''}</div></button>`}).join(''):`<div class="empty">${t().empty}</div>`;
 }
 /* page numbers under the grid: 1 … 4 5 [6] 7 8 … 20 */
+let gridCols=0;
+addEventListener('resize',()=>{clearTimeout(drawPager.t);drawPager.t=setTimeout(()=>{if(!perPage||document.body.classList.contains('pg'))return;const c=getComputedStyle($('grid')).gridTemplateColumns.split(' ').filter(Boolean).length;if(c&&c!==gridCols)render()},200)});
 function drawPager(n){const L=t(),el=$('pager');if(n<2){el.innerHTML='';return}
   const set=new Set([1,n]);for(let i=pgN-2;i<=pgN+2;i++)if(i>0&&i<=n)set.add(i);const ps=[...set].sort((a,b)=>a-b);let h='',prev=0;
   ps.forEach(p=>{if(p-prev>1)h+='<span class="gap">…</span>';h+=`<button data-pg="${p}" class="${p===pgN?'on':''}">${p}</button>`;prev=p});
