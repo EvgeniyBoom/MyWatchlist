@@ -48,10 +48,10 @@ jobs:
               sha=$(git -C "$d" rev-parse --short HEAD)
               ver=$(sed -n "s/.*APP_VERSION='\([^']*\)'.*/\1/p" "$d/js/version.js" 2>/dev/null || echo 0)
               mkdir -p "$2"
-              cp -r "$d/index.html" "$d/css" "$d/js" "$2/"
+              cp -r "$d"/*.html "$d/css" "$d/js" "$2/"
               for f in favicon.svg favicon.ico img; do [ -e "$d/$f" ] && cp -r "$d/$f" "$2/" || true; done
               # fresh files for everyone after each change
-              sed -i -E "s/\?v=[0-9A-Za-z.-]+/?v=${ver}-${sha}/g" "$2/index.html"
+              sed -i -E "s/\?v=[0-9A-Za-z.-]+/?v=${ver}-${sha}/g" "$2"/*.html
             fi
           }
           site main _site

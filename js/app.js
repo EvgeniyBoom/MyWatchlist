@@ -5,7 +5,7 @@ let gs=null,gx=null;
 function gate(state,extra){
   gs=state;gx=extra;const L=t();document.body.classList.toggle('gate',!!state);if(!state)return;
   const box=c=>$('gate').innerHTML=`<div class="gbox"><h1>${L.title}</h1>${c}<div class="glang"><div class="seg">${[['en','EN'],['uk','UA'],['ru','RU']].map(([k,l])=>`<button data-l="${k}" class="${k===lang?'on':''}">${l}</button>`).join('')}</div></div></div>`;
-  if(state==='signin')box(`<p>${L.gText}</p><button class="btn p big1" id="g-in">${L.signin}</button><p class="small">${L.gPriv}</p>`);
+  if(state==='signin')box(`<p>${L.gText}</p><ul class="gfeat">${L.gFeat.map(f=>`<li>${f}</li>`).join('')}</ul><button class="btn p big1" id="g-in">${L.signin}</button><p class="small">${L.gPriv}</p><p class="small glinks"><a href="privacy.html">${L.privacy}</a> · <a href="terms.html">${L.terms}</a></p>`);
   if(state==='loading')box(`<p>${L.loading}</p>`);
   if(state==='nosheet')box(`<h2>${L.noSheet}</h2><p>${L.noSheetT}</p><label class="btn p big1">${L.fromFile}<input type="file" id="g-file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="g-empty">${L.emptySheet}</button><button class="lnk" id="g-out">${L.signout}</button>`);
   if(state==='preview')box(`<h2>${esc(imp.name)}</h2><p>${L.prev(imp.list.length,imp.tracks.length)}</p><button class="btn p big1" id="g-go">${L.createIt}</button><button class="btn" id="g-back">${L.cancel}</button>`);

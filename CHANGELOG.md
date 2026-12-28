@@ -4,6 +4,18 @@ All notable changes to MyWatchlist. Versions follow [semver](https://semver.org)
 
 **🇬🇧 English** · Русский и українська ниже каждой версии
 
+## [0.10.0] — 2026-12-28
+
+Open to everyone.
+
+- Privacy Policy and Terms of Use pages (English, Russian, Ukrainian), linked from the sign-in screen and Settings.
+- Sign-in screen explains what the app does.
+- Version shown in Settings; test build at /dev/.
+
+**RU.** Сайт открыт для всех: страницы «Политика конфиденциальности» и «Условия использования» на трёх языках, ссылки на них на экране входа и в настройках; экран входа объясняет, что умеет сайт; версия в настройках, тестовая сборка на /dev/.
+
+**UK.** Сайт відкритий для всіх: сторінки «Політика конфіденційності» та «Умови використання» трьома мовами, посилання на них на екрані входу й у налаштуваннях; екран входу пояснює, що вміє сайт; версія в налаштуваннях, тестова збірка на /dev/.
+
 ## [0.9.0] — 2026-12-28
 
 First numbered version (beta). Everything built so far:
@@ -25,4 +37,5 @@ First numbered version (beta). Everything built so far:
 
 **UK.** Перша версія з номером (бета): усе, що зроблено досі. Вхід через Google і таблиця на твоєму Диску, імпорт із файлу, три мови, франшизи з перемикачем сезонів, пошук і додавання з Shikimori, Hikka та TMDB, майстер «Перевірка даних», чіткі постери, категорії, вкладки, сторінки, налаштування в таблиці (розміри окремо для телефона й комп’ютера), власна адреса, автотести.
 
+[0.10.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.10.0
 [0.9.0]: https://github.com/EvgeniyBoom/MyWatchlist/releases/tag/v0.9.0
