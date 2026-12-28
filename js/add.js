@@ -21,6 +21,8 @@ function openAdd(linkK, fixId){
 }
 
 async function jget(url){ const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+/* a busy source (Shikimori allows 5 requests a second) gets one more try after a short pause */
+async function jretry(url){ try { return await jget(url); } catch (e) { await new Promise(r => setTimeout(r, 700)); return jget(url); } }
 const tmdbLang = () => ({uk:'uk-UA', ru:'ru-RU', en:'en-US'})[lang];
 
 async function runSearch(){
@@ -31,11 +33,14 @@ async function runSearch(){
     let res;
     if (adds.src === 'anime') {
       // Shikimori hides some titles (e.g. Girls/Boys Love), so Hikka results are mixed in too
-      const [d, hk] = await Promise.all([jget(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`),
-        PROXY ? jget(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => ({})) : {}]);
-      res = d.map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
+      // one source failing is not a failed search: show what the other one found
+      let [d, hk] = await Promise.all([jretry(`${SHIKI}/api/animes?search=${enc(q)}&limit=16`).catch(() => null),
+        PROXY ? jretry(`${PROXY}/hikka/search?q=${enc(q)}`).catch(() => null) : {}]);
+      if (!d && !hk) throw new Error('search');
+      res = (d||[]).map(a => ({src:'shiki', id:a.id, ext:'shiki:'+a.id, ru:a.russian||'', orig:a.name||'', ua:'',
         kind:a.kind, fmt:KIND[a.kind]||'', year:(a.aired_on||'').slice(0,4), eps:a.episodes||a.episodes_aired||0,
         img:a.image?.preview ? SHIKI + a.image.preview.replace(/\?.*$/,'') : '', big:a.image?.original ? SHIKI + a.image.original.replace(/\?.*$/,'') : ''}));
+      hk = hk || {};
       const have = new Set(res.map(x => x.id));
       res.forEach(x => { const h = (hk.list||[]).find(a => a.mal_id === x.id); if (h) x.ua = h.title_ua || ''; });
       (hk.list||[]).filter(a => a.mal_id && !have.has(a.mal_id)).forEach(a => res.push({src:'hikka', id:a.mal_id, ext:'mal:'+a.mal_id,
@@ -61,7 +66,7 @@ async function runSearch(){
       }
     } else {
       if (!PROXY) throw new Error('noproxy');
-      const d = await jget(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
+      const d = await jretry(`${PROXY}/tmdb/search/multi?query=${enc(q)}&language=${tmdbLang()}&include_adult=false`);
       res = (d.results||[]).filter(x => x.media_type==='movie' || x.media_type==='tv').slice(0,16).map(x => ({
         src:'tmdb', id:x.id, mt:x.media_type, ext:`tmdb:${x.media_type}:${x.id}`, title:x.title||x.name||'',
         orig:x.original_title||x.original_name||'', ru:'', ua:'', fmt:x.media_type==='movie'?'Фильм':'Сериал',
