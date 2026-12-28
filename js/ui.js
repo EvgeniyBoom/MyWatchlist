@@ -23,7 +23,7 @@ async function loadMeta(list){
   for(const id of list){
     if(metaQ.has(id)||(meta[id]&&meta[id].e!==undefined&&meta[id].u!==undefined))continue;metaQ.add(id);
     try{const a=await jget(`${SHIKI}/api/animes/${id}`);const d=Date.parse(a.aired_on||'')/1000||meta[id]?.d||0;
-      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status,u:a.url||''};store.set('meta',m);got++}
+      const m=store.get('meta',{});m[id]={n:a.russian||a.name,d,k:a.kind,y:(a.aired_on||'').slice(0,4)||meta[id]?.y||'',e:a.episodes||0,ea:a.episodes_aired||0,s:a.status,u:a.url||'',en:(a.english||[])[0]||''};store.set('meta',m);got++}
     catch(e){metaQ.delete(id);break}
     await new Promise(r=>setTimeout(r,400));
   }

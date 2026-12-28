@@ -69,22 +69,8 @@ test('the merge step moves a track to the entry it belongs to',async({page})=>{
   await expect.poll(()=>JSON.stringify(st.tracks[2])).toBe(JSON.stringify([2,'OP',1,'MindaRyn','Like Flames','https://animethemes.moe/anime/title_78/OP1']));
   expect(st.tracks.filter(x=>x[4]==='Like Flames').length).toBe(1); // not added a second time
 });
-test('a soundtrack can be found on Deezer and picked tracks saved as OST',async({page})=>{
-  const st=await mockApp(page,{list:[H,row(1,'')]});
-  const art={name:'Composer X'},albums={data:[{id:5,title:'Title 1 (Original Soundtrack)',nb_tracks:3,artist:art,cover_medium:''},{id:6,title:'Fan cover',nb_tracks:1,artist:art}]};
-  const tr={data:[{id:51,title:'Morning',duration:95,preview:'https://cdnt-preview.dzcdn.net/a.mp3',artist:art},{id:52,title:'Battle',duration:130,preview:'https://cdnt-preview.dzcdn.net/b.mp3',artist:art},{id:53,title:'Farewell',duration:200,preview:'',artist:art}]};
-  const qs=[];
-  await page.route(/api\.deezer\.com/,r=>{const u=new URL(r.request().url()),cb=u.searchParams.get('callback');qs.push(u.searchParams.get('q'));
-    r.fulfill({contentType:'text/javascript',body:`${cb}(${JSON.stringify(u.pathname.includes('/tracks')?tr:albums)})`})});
-  await page.goto('/index.html#t-1');await page.locator('[data-ost]').click();
-  await expect(page.locator('.osta')).toHaveCount(1); // single-track uploads are left out
-  expect(qs[0]).toBe('Title 1 original soundtrack');
-  await page.locator('.osta').click();
-  await expect(page.locator('.ostt')).toHaveCount(3);
-  await expect(page.locator('.ostt [data-dz="53"]')).toBeDisabled(); // no preview
-  await page.locator('[data-ostc="51"]').check();await page.locator('[data-ostc="53"]').check();
-  await page.locator('[data-ostadd]').click();
-  await expect(page.locator('.ht .tr')).toHaveCount(2);
-  expect(st.tracks.slice(1)).toEqual([[1,'OST',1,'Composer X','Morning','https://www.deezer.com/track/51'],[1,'OST',2,'Composer X','Farewell','https://www.deezer.com/track/53']]);
-  await expect(page.locator('.ht [data-dzt="51"]')).toBeVisible(); // saved tracks keep their preview
+test('the whole soundtrack opens as a search on YouTube and Spotify',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'')]});await page.goto('/index.html#t-1');
+  await expect(page.locator('.ostq a').first()).toHaveAttribute('href','https://www.youtube.com/results?search_query=Title%201%20original%20soundtrack');
+  await expect(page.locator('[data-ost]')).toHaveCount(0);
 });
