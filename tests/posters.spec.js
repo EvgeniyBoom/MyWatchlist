@@ -17,6 +17,8 @@ test('anime posters use the current Shikimori image, unless one was picked by ha
   expect(p[2]).toBe('https://cdn.hikka.io/own.jpg#pick');
   expect(p[4]).toBe(U+'80/o.jpeg'); // a Hikka poster filled in by the wizard gives way to the new Shikimori one
   expect(p[3]).toBe('https://shikimori.io/system/animes/original/79.jpg'); // no new poster: the old address stays
+  // the title page shows it too, in full size, also where a wizard-filled Hikka poster was
+  await page.goto('/index.html#t-4');await expect(page.locator('.hero img')).toHaveAttribute('src',U+'80/o.jpeg');
   // remembered: the next visit does not ask again
   const shp=await page.evaluate(()=>JSON.parse(localStorage.getItem('wl.shp')));
   expect(shp['77'].o).toBe(U+'77/o.jpeg');expect(shp['79']).toBe(0);
