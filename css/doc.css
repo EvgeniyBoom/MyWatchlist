@@ -10,3 +10,6 @@ h1{font:700 28px/1.25 Unbounded,Rubik,sans-serif;margin:0 0 4px}h2{font:600 18px
 ul{margin:0 0 10px;padding-left:22px}li{margin:4px 0}code{font-size:14px;background:var(--bg);padding:1px 6px;border-radius:6px}
 footer{max-width:860px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font-size:14px}
 @media(max-width:600px){section{padding:18px}h1{font-size:22px}}
+
+main p,main li{text-align:justify;hyphens:auto;-webkit-hyphens:auto}main p.upd{text-align:left}
+main code{word-break:break-all}
