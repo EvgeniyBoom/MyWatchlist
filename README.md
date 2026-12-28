@@ -6,7 +6,7 @@
 
 A tracker for the anime, films and series you have watched: statuses, ratings, seasons, posters, genres and soundtracks.
 
-**Site:** https://evgeniyboom.github.io/MyWatchlist/
+**Site:** https://watchlist.enogamma.space
 
 ### How it works
 
@@ -29,7 +29,7 @@ The source code is published for viewing only, under the [PolyForm Strict Licens
 
 Список просмотренного аниме, фильмов и сериалов: статусы, оценки, сезоны, постеры, жанры и саундтреки.
 
-**Сайт:** https://evgeniyboom.github.io/MyWatchlist/
+**Сайт:** https://watchlist.enogamma.space
 
 ### Как это работает
 
@@ -52,7 +52,7 @@ The source code is published for viewing only, under the [PolyForm Strict Licens
 
 Список переглянутого аніме, фільмів і серіалів: статуси, оцінки, сезони, постери, жанри та саундтреки.
 
-**Сайт:** https://evgeniyboom.github.io/MyWatchlist/
+**Сайт:** https://watchlist.enogamma.space
 
 ### Як це працює
 
