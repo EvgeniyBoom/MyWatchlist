@@ -102,7 +102,8 @@ function render(){
     (tab==='all'||(tab==='check'?g.rows.some(isCheck):g.rows.some(r=>r.status===tab)))&&
     (!cat||g.head.cat===cat)&&
     (!q||g.rows.some(r=>[r.ua,r.ru,r.orig].some(x=>String(x).toLowerCase().includes(q)))));
-  const cmp={recent:(a,b)=>gChanged(b)-gChanged(a)||b.head.id-a.head.id,rating:(a,b)=>gRating(b)-gRating(a),
+  const gAdded=g=>Math.max(...g.rows.map(r=>+r.id||0));
+  const cmp={recent:(a,b)=>gAdded(b)-gAdded(a),changed:(a,b)=>gChanged(b)-gChanged(a)||gAdded(b)-gAdded(a),rating:(a,b)=>gRating(b)-gRating(a),
     title:(a,b)=>nameOf(a.head).localeCompare(nameOf(b.head),lang)}[sort];
   list.sort(cmp);
   $('grid').innerHTML=list.length?list.map(g=>{
