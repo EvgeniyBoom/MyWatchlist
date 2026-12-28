@@ -219,7 +219,7 @@ select,.ddb{appearance:none;-webkit-appearance:none;background-image:url("data:i
 /* note: a few words for yourself */
 textarea.nt{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:15px;line-height:1.4;resize:vertical;min-height:64px;margin-bottom:14px}
 textarea.nt:focus{outline:none;border-color:var(--acc)}
-.memo{margin:14px 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--acc2) 8%,var(--card));border:1px solid color-mix(in srgb,var(--acc2) 30%,var(--line))}
-.memo span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--acc2);margin-bottom:4px}
-.memo span svg{flex:none}
-.memo p{margin:0;font-size:15px;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.memo{position:relative;margin:14px 0;padding:4px 0 4px 34px}
+.memo::before{content:"C";position:absolute;left:0;top:-14px;font:700 56px/1 Unbounded,serif;color:var(--acc)}
+.memo span{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:2px}
+.memo p{margin:0;font-size:16px;font-style:italic;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
