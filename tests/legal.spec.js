@@ -8,7 +8,15 @@ test(`${file} opens and has all three languages`,async({page})=>{
   const res=await page.goto('/'+file);expect(res.status()).toBe(200);
   await expect(page.locator('#en h1')).toHaveText(title);
   for(const id of ['en','ru','uk'])await expect(page.locator('#'+id)).toBeVisible();
-  await expect(page.locator('#en')).toContainText('github.com/EvgeniyBoom/MyWatchlist/issues');
+  for(const id of ['en','ru','uk']){
+    await expect(page.locator(`#${id} a[href="mailto:shatalov.evhenii@gmail.com"]`).first()).toBeVisible();
+    await expect(page.locator(`#${id} a[href="https://github.com/EvgeniyBoom/MyWatchlist/issues"]`)).toHaveCount(1);
+  }
+  // the same structure in every language
+  const n=await page.locator('#en h2').count();
+  expect(n).toBeGreaterThan(8);
+  await expect(page.locator('#ru h2')).toHaveCount(n);await expect(page.locator('#uk h2')).toHaveCount(n);
+  await expect(page.locator('link[rel="icon"]')).toHaveCount(1);
 });
 
 test('privacy policy names the Google permission and the Limited Use promise',async({page})=>{
@@ -37,4 +45,16 @@ test('signed in: the about block is hidden and Settings link the policies',async
   await mockApp(page);await page.goto('/index.html#prefs');
   await expect(page.locator('#about')).toBeHidden();
   await expect(page.locator('#sbody a[href="privacy.html"]')).toBeVisible();
+});
+
+test('each title links back to its source',async({page})=>{
+  await page.route(/^https?:\/\/(?!localhost)/,r=>r.abort());await page.goto('/index.html');
+  expect(await page.evaluate(()=>{rows=[];return [srcLink({ext:'shiki:5'}),srcLink({ext:'mal:5'}),srcLink({ext:'tmdb:tv:7'}),srcLink({ext:'tmdb:movie:8'}),srcLink({ext:''})]})).toEqual([
+    ['Shikimori','https://shikimori.io/animes/5'],['Hikka','https://hikka.io'],['TMDB','https://www.themoviedb.org/tv/7'],['TMDB','https://www.themoviedb.org/movie/8'],null]);
+});
+
+test('settings show the official TMDB logo',async({page})=>{
+  await mockApp(page);await page.goto('/index.html#prefs');
+  const ok=await page.locator('.tmdb img').evaluate(i=>i.complete&&i.naturalWidth>0);
+  expect(ok).toBe(true);
 });
