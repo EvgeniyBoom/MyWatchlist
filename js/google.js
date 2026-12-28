@@ -8,7 +8,7 @@ const LIST_H=['ID','Название (укр)','Название (рус)','Ор
 const LIST_K=['id','ua','ru','orig','season','part','fmt','cat','status','rating','changed','note','ext','img','fr','genres','date'];
 const TR_H=['ID тайтла','Тип','Номер','Исполнитель','Название','Ссылка'],TR_K=['tid','type','num','artist','title','link'];
 const REF=[['Статус','Формат','Категория','Тип трека'],['Смотрю','Сериал','Аниме','OP'],['Просмотрено','Фильм','Фильмы','ED'],['В планах','OVA','Сериалы','OST'],['Отложено','ONA','Мультфильмы',''],['Брошено','Спешл','','']];
-let tok=store.get('tok',null),sid=store.get('sid',null),cols={},tc=null,authWait=null,me=null;
+let tcols={},tok=store.get('tok',null),sid=store.get('sid',null),cols={},tc=null,authWait=null,me=null;
 const enc=encodeURIComponent,colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
 const tokOk=()=>tok&&tok.exp>Date.now();
 
@@ -140,7 +140,8 @@ async function loadAll(){
       r.rating=+r.rating||'';r.t=dt(r.changed);r.poster=bigPoster(String(r.img||'').trim()||posterOf(r.ext));return applyShp(r)})
     .filter(r=>r.id!==''&&(r.ua||r.ru||r.orig));
   const th=(tv[0]||[]).map(x=>String(x).trim()),tc2={};TR_H.forEach((h,i)=>{const j=th.indexOf(h);if(j>=0)tc2[TR_K[i]]=j});
-  tracks=tv.slice(1).map(v=>{const x={};TR_K.forEach(k=>x[k]=k in tc2?(v[tc2[k]]??''):'');return x}).filter(x=>x.tid!=='');
+  tcols=Object.keys(tc2).length?tc2:Object.fromEntries(TR_K.map((k,i)=>[k,i]));
+  tracks=tv.slice(1).map((v,i)=>{const x={_row:i+2};TR_K.forEach(k=>x[k]=k in tc2?(String(v[tc2[k]]??'').trim()):'');return x}).filter(x=>x.tid!=='');
   rows.forEach(r=>r.id=+r.id||r.id);tracks.forEach(x=>x.tid=+x.tid||x.tid);
   build();loadedAt=Date.now();
   setTimeout(shpFetch,0);

@@ -1,0 +1,46 @@
+// Tracks: OP / ED from AnimeThemes, manual add / edit / delete, and the merge step of «Проверка данных»
+const {test,expect}=require('@playwright/test');const {mockApp}=require('./mock');const {H}=require('./fixtures');
+const row=(id,ext)=>[id,`Тайтл ${id}`,`Тайтл ${id}`,`Title ${id}`,1,'','Сериал','Аниме','Смотрю','','2026-12-01 10:00','',ext,'','','Comedy','2024-10-05'];
+const themes={anime:[{slug:'title_77',animethemes:[
+  {type:'OP',sequence:1,slug:'OP1',song:{title:'First Song',artists:[{name:'Band A'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/Title77-OP1.webm'}]}]},
+  {type:'OP',sequence:1,slug:'OP1v2',song:{title:'First Song',artists:[{name:'Band A'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/x.webm'}]}]},
+  {type:'ED',sequence:1,slug:'ED1',song:{title:'Ending Song',artists:[{name:'Singer B'},{name:'Singer C'}]},animethemeentries:[{videos:[{link:'https://v.animethemes.moe/Title77-ED1.webm'}]}]}]}]};
+const at=(page,body=themes)=>page.route(/api\.animethemes\.moe\/anime/,r=>r.fulfill({json:body}));
+const shiki=page=>page.route(/shikimori\.io\/api\/animes\/77$/,r=>r.fulfill({json:{id:77,episodes:12,episodes_aired:12,status:'released',genres:[],image:{}}}));
+
+test('opening an anime adds its OP and ED from AnimeThemes once',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77')]});await shiki(page);await at(page);
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('.ht .tr')).toHaveCount(2);
+  await expect(page.locator('.ht')).toContainText('First Song');await expect(page.locator('.ht')).toContainText('Singer B, Singer C');
+  expect(st.tracks.slice(1)).toEqual([[1,'OP',1,'Band A','First Song','https://animethemes.moe/anime/title_77/OP1'],[1,'ED',1,'Singer B, Singer C','Ending Song','https://animethemes.moe/anime/title_77/ED1']]);
+  await page.locator('[data-trplay]').first().click();
+  await expect(page.locator('video.trv')).toHaveAttribute('src','https://v.animethemes.moe/Title77-OP1.webm');
+});
+test('tracks already in the sheet are not added again',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77')],tracks:[['1','OP','1','','First Song','']]});await shiki(page);await at(page);
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('.ht .tr')).toHaveCount(2);
+  expect(st.tracks.length).toBe(3);
+});
+test('a track can be added, edited and deleted by hand',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'')]});
+  await page.goto('/index.html#t-1');
+  await page.locator('[data-trnew]').click();
+  await page.locator('[data-tf="type"]').selectOption('OST');await page.locator('[data-tf="title"]').fill('Theme of Rain');await page.locator('[data-tf="artist"]').fill('Composer X');
+  await page.locator('[data-trsave]').click();
+  await expect(page.locator('.ht .tr')).toHaveCount(1);await expect(page.locator('.ht')).toContainText('Theme of Rain');
+  await page.locator('[data-tred]').click();await page.locator('[data-tf="title"]').fill('Theme of Snow');await page.locator('[data-trsave]').click();
+  await expect(page.locator('.ht')).toContainText('Theme of Snow');expect(st.tracks[1][4]).toBe('Theme of Snow');
+  await page.locator('[data-tred]').click();await page.locator('[data-trdel]').click();
+  await expect(page.locator('.ht .tr')).toHaveCount(0);expect(st.tracks[1]).toEqual([]);
+});
+test('the merge step fixes names, adds missing tracks and removes duplicates',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77')],tracks:[['1','OP','1','','first song',''],['1','OP','1','','First Song','']]});await at(page);
+  await page.goto('/index.html#link');await page.locator('#lgo6').click();
+  await expect(page.locator('.lkt')).toHaveCount(3);
+  await page.locator('#lsave').click();
+  await expect.poll(()=>st.tracks[2]?.length).toBe(0);
+  expect(st.tracks[1]).toEqual([1,'OP',1,'Band A','First Song','https://animethemes.moe/anime/title_77/OP1']);
+  expect(st.tracks[2]).toEqual([]);expect(st.tracks[3][1]).toBe('ED');
+});

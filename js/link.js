@@ -288,6 +288,33 @@ async function runPosters(run){
   catch (e) { console.error(e); lk.state = 'error'; drawLink(); }
 }
 
+/* ---------- tracks: compare with AnimeThemes, fix names, add missing, drop duplicates ---------- */
+async function runTracks(run){
+  const list = rows.filter(trOwn);
+  Object.assign(lk, {step:6, state:'run', done:0, total:list.length, got:0, tr:[]}); drawLink();
+  for (const r of list) {
+    if (run !== lkRun) return;
+    try {
+      const p = trPlan(r.id, await atThemes(malOf(r)));
+      const items = [...p.fix.map(f => ({k:'fix', row:f.row, x:f.to})), ...p.add.map(x => ({k:'add', x})), ...p.dup.map(d => ({k:'dup', row:d}))];
+      if (items.length) lk.tr.push({r, items:items.map(i => ({...i, on:true}))});
+    } catch (e) { console.warn('tracks', r.id, e); }
+    await sleep(700); // AnimeThemes allows about 90 requests a minute
+    prog();
+  }
+  lk.state = 'review'; drawLink();
+}
+async function saveTracks(){
+  lk.state = 'saving'; drawLink();
+  try {
+    const on = lk.tr.flatMap(g => g.items.filter(i => i.on).map(i => ({...i, tid:g.r.id})));
+    await trUpdate(on.filter(i => i.k === 'fix').map(i => ({row:i.row, x:i.x})));
+    await trAppend(on.filter(i => i.k === 'add').map(i => ({tid:i.tid, x:i.x})));
+    await trClear(on.filter(i => i.k === 'dup').map(i => i.row));
+    lk.got = on.length; await loadAll(); lk.state = 'done'; drawLink(); toast(t().saved);
+  } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
+}
+
 /* ---------- screen ---------- */
 function drawLink(){
   const L = t(), b = $('lbody');
@@ -297,7 +324,7 @@ function drawLink(){
     const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
       <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${i === 3 ? L.lkAll : L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
-      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button><button class="btn" id="lgo5">${L.lkOnly5}</button></div></div>`;
+      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button><button class="btn" id="lgo5">${L.lkOnly5}</button><button class="btn" id="lgo6">${L.lkOnly6}</button></div></div>`;
     return;
   }
   if (lk.state === 'run') {
@@ -318,6 +345,15 @@ function drawLink(){
       return `<div class="lki ${it.ok ? '' : 'warn'}"><h3>${esc(nameOf(g.head))}</h3><div class="lkr"><span class="${it.ok ? '' : 'q'}">${esc([L.cat[g.head.cat] || g.head.cat, g.rows.length > 1 ? L.seasons(g.rows.length) : L.fmt[g.head.fmt] || g.head.fmt].filter(Boolean).join(' · '))}</span>
         <select data-ii="${idx}"><option value="">${L.lkSkip}</option>${it.cands.map(c => `<option value="${esc(c.ext)}" ${c.ext === it.pick ? 'selected' : ''}>${esc([c.ru || c.ua || c.orig, c.orig && (c.ru || c.ua) ? c.orig : '', L.fmt[c.kind] || c.kind, c.year, /^mal:/.test(c.ext) ? 'Hikka' : ''].filter(Boolean).join(' · '))}</option>`).join('')}</select></div></div>`; };
     b.innerHTML = `<div class="set">${head}${parts(lk.ids, item)}${foot}</div>`;
+    return;
+  }
+  if (lk.step === 6) {
+    const tl = x => `<b>${esc([x.type, x.num].filter(Boolean).join(' '))}</b> ${esc(x.title || '—')}${x.artist ? ` <small>${esc(x.artist)}</small>` : ''}`;
+    b.innerHTML = `<div class="set">${head}${lk.tr.length ? `<p class="lead">${L.lkTrLead}</p>${lk.tr.map((g, i) => `<div class="lki"><h3>${esc(nameOf(g.r))}${g.r.season ? ` <small>${esc(L.season + ' ' + g.r.season)}</small>` : ''}</h3>
+      ${g.items.map((it, j) => `<label class="lkr lkc"><input type="checkbox" data-ti="${i}" data-tj="${j}" ${it.on ? 'checked' : ''}> <span class="lkt ${it.k}"><em>${L['lkTr' + it.k[0].toUpperCase() + it.k.slice(1)]}</em>
+        ${it.k === 'fix' ? `${tl(it.row)} → ${tl(it.x)}` : tl(it.k === 'add' ? it.x : it.row)}</span></label>`).join('')}</div>`).join('')}
+      <div class="cfm"><span>${L.lkTrHint}</span><button class="btn p" id="lsave">${L.save}</button><a class="btn" href="#list">${L.cancel}</a></div>`
+      : `<p>${L.lkTrNone}</p><a class="btn p" href="#list">${L.back}</a>`}</div>`;
     return;
   }
   if (lk.step === 4) {
@@ -342,10 +378,12 @@ $('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
   if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
   if (e.target.id === 'lgo5') { const run = ++lkRun; runPosters(run); }
+  if (e.target.id === 'lgo6') { const run = ++lkRun; runTracks(run); }
   if (e.target.id === 'lgo4') { const run = ++lkRun; lk.got = 0; runMerge(run); }
-  if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else saveLinks(); }
+  if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else if (lk.step === 6) saveTracks(); else saveLinks(); }
 });
 $('lbody').addEventListener('change', e => {
+  const tc = e.target.closest('input[data-ti]'); if (tc) { lk.tr[+tc.dataset.ti].items[+tc.dataset.tj].on = tc.checked; return; }
   const mc = e.target.closest('input[data-mi]'); if (mc) { lk.merges[+mc.dataset.mi].kids[+mc.dataset.mj].on = mc.checked; return; }
   const i = e.target.closest('select[data-ii]'); if (i) { lk.ids[+i.dataset.ii].pick = i.value; return; }
   const s = e.target.closest('select[data-li]'); if (!s) return;

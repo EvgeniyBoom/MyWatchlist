@@ -42,7 +42,7 @@ test.describe('reading the sheet',()=>{
   });
   test('tracks are read too',async()=>{
     const r=await read([['ID','Название (укр)'],[2,'A']]);
-    expect(r.tracks).toEqual([{tid:2,type:'OP',num:1,artist:'A',title:'B',link:''}]);
+    expect(r.tracks).toEqual([{_row:2,tid:2,type:'OP',num:'1',artist:'A',title:'B',link:''}]);
   });
 });
 

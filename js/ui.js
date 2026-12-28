@@ -235,17 +235,14 @@ function drawPage(){
       ${blk(sel,true)}
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-find="${sel.id}">${L.find}</button> <button class="btn" data-ned="1">${L.fixMan}</button></div>`:''}
     </div>
-    <div class="ht"><h3>${L.tracks}</h3>${tr.length?tr.map(x=>`<div class="tr"><span class="ty">${esc([x.type,x.num].filter(Boolean).join(' ')||'♪')}</span>
-      <span class="nm">${esc(x.title||x.artist||'')}${x.title&&x.artist?`<small>${esc(x.artist)}</small>`:''}</span>
-      <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
-      <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a></div>`).join(''):`<p class="note">${L.tracksNone}</p>`}
-    </div></div>`;
+    ${trBlock(sel)}</div>`;
   /* fetch own data of this title's entries once, then redraw (order, names, episodes) */
   const tvNeed=PROXY?g.rows.filter(r=>tvKey(r)&&!meta[tvKey(r)]&&!metaQ.has(tvKey(r))):[];
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;
     const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
     if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
   if(/^mal:/.test(sel.ext||'')){const s0=selId;hikkaSlug(sel).then(ok=>{if(ok&&selId===s0&&!editing.size&&!nameEd)drawPage()})}
+  if(trOwn(sel)&&!trTried.has(sel.id)){const s0=selId;autoTracks(sel).then(ok=>{if(selId!==s0||editing.size||nameEd||trEd)return;cur=groups.find(x=>x.rows.some(r=>r.id==s0))||cur;drawPage()})}
   /* genres and release date missing (e.g. added after the data check): fetch once and save to the sheet */
   const miss=g.rows.filter(r=>r.ext&&(!r.genres||!r.date)&&!adTried.has(r.id));
   if(miss.length&&!editing.size){const k0=g.k;autoData(miss).then(ok=>{if(ok&&cur&&cur.k===k0&&!editing.size&&!nameEd){cur=groups.find(x=>x.k===k0)||cur;drawPage()}})}
