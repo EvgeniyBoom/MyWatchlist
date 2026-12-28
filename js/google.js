@@ -157,6 +157,7 @@ function removeRow(id){
     const meta=await api(`${SH}/${sid}?fields=sheets.properties(sheetId,title)`);
     const sh=(meta.sheets||[]).find(s=>s.properties.title==='Список');if(!sh)throw new Error('sheet');
     await api(`${SH}/${sid}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{deleteDimension:{range:{sheetId:sh.properties.sheetId,dimension:'ROWS',startIndex:r._row-1,endIndex:r._row}}}]})});
+    try{await trClear(tracks.filter(x=>x.tid==id))}catch(e){console.warn('tracks',e)} // its tracks go too
     await loadAll();editing=new Set();pend={};
     const g=gk&&groups.find(x=>x.k===gk);
     renderTabs();if(g){location.hash='t-'+g.rows[0].id;cur=g;selId=g.rows[0].id;drawPage()}else goList();

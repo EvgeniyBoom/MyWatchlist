@@ -237,6 +237,7 @@ function drawPage(){
       ${isCheck(sel)?`<div class="warnbox">${esc(sel.note)}<br><button class="btn" data-find="${sel.id}">${L.find}</button> <button class="btn" data-ned="1">${L.fixMan}</button></div>`:''}
     </div>
     ${trBlock(sel)}</div>`;
+  trVol();
   /* fetch own data of this title's entries once, then redraw (order, names, episodes) */
   const tvNeed=PROXY?g.rows.filter(r=>tvKey(r)&&!meta[tvKey(r)]&&!metaQ.has(tvKey(r))):[];
   if(n>1&&tvNeed.length){const sel0=selId;loadTv([...tvNeed].sort((a,b)=>(b===sel)-(a===sel))).then(got=>{if(!got)return;

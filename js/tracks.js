@@ -16,10 +16,10 @@ async function atFetch(ids){ // many anime in one request; one with no themes ge
   const r = await fetch(AT, {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify({query:AT_Q, variables:{ids}})});
   if (!r.ok) throw new Error(r.status);
   const d = await r.json(); if (d.errors && !d.data) throw new Error(d.errors[0].message);
-  const got = {}; ids.forEach(id => { got[id] = []; });
+  const got = {}, slugs = {}; ids.forEach(id => { got[id] = []; });
   (d.data.findAnimeByExternalSite || []).forEach(a => {
     const mal = ((a.resources && a.resources.nodes) || []).filter(x => x.site === 'MAL').map(x => x.externalId).find(x => x in got);
-    if (!mal) return;
+    if (!mal) return; slugs[mal] = a.slug;
     const list = got[mal], seen = new Set(list.map(x => x.type + x.num));
     (a.animethemes || []).forEach(t => {
       if (t.type !== 'OP' && t.type !== 'ED') return;
@@ -29,18 +29,22 @@ async function atFetch(ids){ // many anime in one request; one with no themes ge
         link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : '', video:v.link || ''});
     });
   });
-  Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list}; }); store.set('at', atCache);
+  Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list, slug:slugs[id] || ''}; }); store.set('at', atCache);
   return got;
 }
 const atFresh = mal => { const c = atCache[mal]; return c && Date.now() - c.t < 7 * 864e5; };
 async function atThemes(mal){ if (!atFresh(mal)) await atFetch([mal]); return atCache[mal].list; }
+const atSlug = mal => (atCache[mal] && atCache[mal].slug) || '';
 /* the video of a saved track, if AnimeThemes gave one */
 const trVideo = x => { const m = /^https:\/\/animethemes\.moe\/anime\/([^/]+)\/([^/?#]+)/.exec(x.link || ''); if (!m) return '';
   for (const c of Object.values(atCache)) for (const y of c.list || []) if (y.link === x.link) return y.video; return ''; };
 
 /* compare the saved tracks of one entry with AnimeThemes: what to fix, what to add, which rows are duplicates */
-function trPlan(id, list){
-  const mine = trOf(id), used = new Set(), fix = [], add = [], dup = [];
+function trPlan(id, list, slug){
+  const used = new Set(), fix = [], add = [], dup = [];
+  // tracks of another anime (left from an entry that was deleted, whose number this one got): AnimeThemes links show it
+  if (slug) trOf(id).forEach(x => { const m = /^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link || ''); if (m && m[1] !== slug) { used.add(x); dup.push(x); } });
+  const mine = trOf(id).filter(x => !used.has(x));
   for (const a of list) {
     let m = mine.find(x => !used.has(x) && x.type === a.type && +x.num === +a.num);
     if (!m && a.title) m = mine.find(x => !used.has(x) && x.type === a.type && trNorm(x.title) && trNorm(x.title) === trNorm(a.title));
@@ -76,9 +80,10 @@ const trTried = new Set(), trFail = new Set();
 async function autoTracks(r){
   if (!trOwn(r) || trTried.has(r.id)) return false; trTried.add(r.id);
   try {
-    const p = trPlan(r.id, await atThemes(malOf(r)));
-    if (!p.add.length) return false;
-    await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
+    const list = await atThemes(malOf(r)), slug = atSlug(malOf(r)), p = trPlan(r.id, list, slug);
+    const wrong = p.dup.filter(x => (/^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link) || [])[1] !== slug && /animethemes\.moe/.test(x.link));
+    if (!p.add.length && !wrong.length) return false;
+    await trClear(wrong); await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
   } catch (e) { console.warn('tracks', e); trFail.add(r.id); return false; } // a failed try is repeated on the next visit
 }
 
@@ -103,7 +108,7 @@ function trBlock(sel){
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a>
       <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button>
-      ${trPlay === String(key) && vid ? `<video class="trv" src="${esc(vid)}" controls autoplay playsinline></video>` : ''}</div>`;
+      ${trPlay === String(key) && vid ? `<video class="trv" src="${esc(vid)}" controls playsinline preload="metadata"></video>` : ''}</div>`;
   };
   return `<div class="ht"><h3>${L.tracks}</h3>${list.length ? list.map(item).join('') : `<p class="note">${trOwn(sel) && !trTried.has(sel.id) ? L.trLoading : L.tracksNone}</p>`}
     ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<button class="btn trn" data-trnew="1">${L.trAdd}</button>`}</div>`;
@@ -113,7 +118,7 @@ $('pbody').addEventListener('click', async e => {
   e.stopPropagation();
   const sel = cur && (cur.rows.find(r => r.id == selId) || cur.rows[0]); if (!sel) return;
   const byRow = k => tracks.find(x => String(x._row) === String(k));
-  if (el.dataset.trplay) { trPlay = trPlay === el.dataset.trplay ? '' : el.dataset.trplay; drawPage(); return; }
+  if (el.dataset.trplay) { trPlay = trPlay === el.dataset.trplay ? '' : el.dataset.trplay; drawPage(); trVol(); return; }
   if (el.dataset.tred) { const x = byRow(el.dataset.tred); if (x) { trEd = {id:x, v:{type:x.type, num:x.num, title:x.title, artist:x.artist, link:x.link}}; drawPage(); } return; }
   if (el.dataset.trnew) { const n = trOf(sel.id).filter(x => x.type === 'OP').length; trEd = {id:'new', tid:sel.id, v:{type:'OP', num:n + 1, title:'', artist:'', link:''}}; drawPage(); return; }
   if (el.dataset.trx) { trEd = null; drawPage(); return; }
@@ -130,3 +135,8 @@ $('pbody').addEventListener('click', async e => {
     trEd = null; await loadAll(); cur = groups.find(g => g.rows.some(r => r.id == sel.id)) || cur; drawPage(); toast(t().saved);
   } catch (err) { console.error(err); el.disabled = false; toast(t().saveErr, 4000); }
 }, true);
+
+/* the player keeps the sound level from one video to the next */
+function trVol(){ const v = document.querySelector('video.trv'); if (!v) return; const s = store.get('vol', null);
+  if (s) { v.volume = s.v; v.muted = s.m; } }
+document.addEventListener('volumechange', e => { if (e.target.matches && e.target.matches('video.trv')) store.set('vol', {v:e.target.volume, m:e.target.muted}); }, true);

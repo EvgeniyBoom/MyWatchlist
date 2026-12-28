@@ -302,7 +302,7 @@ async function runTracks(run){
   for (const r of list) {
     if (run !== lkRun) return;
     try {
-      const p = trPlan(r.id, await atThemes(malOf(r)));
+      const p = trPlan(r.id, await atThemes(malOf(r)), atSlug(malOf(r)));
       const items = [...p.fix.map(f => ({k:'fix', row:f.row, x:f.to})), ...p.add.map(x => ({k:'add', x})), ...p.dup.map(d => ({k:'dup', row:d}))];
       if (items.length) lk.tr.push({r, items:items.map(i => ({...i, on:true}))});
     } catch (e) { console.warn('tracks', r.id, e); }

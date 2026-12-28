@@ -59,3 +59,17 @@ test('a failed AnimeThemes request is tried again on the next visit',async({page
   await page.evaluate(()=>location.hash='list');await page.evaluate(()=>location.hash='t-1');
   await expect(page.locator('.ht .tr')).toHaveCount(2);
 });
+test('tracks of another anime left under this number are removed',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77')],tracks:[['1','OP','1','Someone','Old Song','https://animethemes.moe/anime/other_show/OP1']]});await shiki(page);await at(page);
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('.ht')).not.toContainText('Old Song');await expect(page.locator('.ht .tr')).toHaveCount(2);
+  expect(st.tracks[1]).toEqual([]);
+});
+test('the video does not start by itself and keeps the sound level',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'shiki:77')]});await shiki(page);await at(page);
+  await page.goto('/index.html#t-1');await page.locator('[data-trplay]').first().click();
+  expect(await page.locator('video.trv').evaluate(v=>v.autoplay)).toBe(false);
+  await page.locator('video.trv').evaluate(v=>{v.volume=0.3});
+  await page.locator('[data-trplay]').nth(1).click();
+  expect(await page.locator('video.trv').evaluate(v=>v.volume)).toBeCloseTo(0.3);
+});

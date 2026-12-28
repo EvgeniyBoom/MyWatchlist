@@ -207,7 +207,7 @@ async function commitAdd(){
   adds.busy = true; $('ago').disabled = true;
   try {
     const seasons = parseSeasons(P.season); if (!seasons) { toast(t().badSeason, 3000); adds.busy = false; $('ago').disabled = false; return; }
-    let next = Math.max(0, ...rows.map(r => +r.id || 0)) + 1; const first = next;
+    let next = Math.max(0, ...rows.map(r => +r.id || 0), ...tracks.map(x => +x.tid || 0)) + 1; // never the number of a deleted entry whose tracks are still there const first = next;
     // every entry keeps its own ID; the «Франшиза» column ties it to the title it was added to
     const ext = P.ext || '', fr = P.link && P.link !== ext ? P.link : '';
     const vals = seasons.map(sn => ({id:next++, ua:P.ua, ru:P.ru, orig:P.orig, season:sn, part:seasons.length>1?'':P.part, fmt:P.fmt, cat:P.cat,
