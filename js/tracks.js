@@ -55,7 +55,7 @@ function trPlan(id, list, slug){
     // the same song written down more than once
     mine.filter(x => !used.has(x) && x.type === a.type && (+x.num === +a.num || (trNorm(x.title) && trNorm(x.title) === trNorm(a.title)))).forEach(x => { used.add(x); dup.push(x); });
   }
-  return {fix, add, dup};
+  return {fix, add, dup, rest:mine.filter(x => !used.has(x))};
 }
 
 /* ---------- writing to «Треки» ---------- */
@@ -66,8 +66,8 @@ async function trAppend(items){ // [{tid, x}]
   if (!items.length) return;
   await api(`${SH}/${sid}/values/${enc("'Треки'!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {method:'POST', body:JSON.stringify({values:items.map(i => trRow(i.tid, i.x))})});
 }
-async function trUpdate(items){ // [{row, x}]
-  const data = items.map(i => ({range:`'Треки'!A${i.row._row}`, values:[trRow(i.row.tid, i.x)]}));
+async function trUpdate(items){ // [{row, x, tid?}]: tid moves the track to another entry
+  const data = items.map(i => ({range:`'Треки'!A${i.row._row}`, values:[trRow(i.tid ?? i.row.tid, i.x)]}));
   for (let i = 0; i < data.length; i += 400) await api(`${SH}/${sid}/values:batchUpdate`, {method:'POST', body:JSON.stringify({valueInputOption:'RAW', data:data.slice(i, i + 400)})});
 }
 async function trClear(list){ // rows to remove: cleared, the empty row is skipped when the sheet is read

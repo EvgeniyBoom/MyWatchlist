@@ -73,3 +73,13 @@ test('the video does not start by itself and keeps the sound level',async({page}
   await page.locator('[data-trplay]').nth(1).click();
   expect(await page.locator('video.trv').evaluate(v=>v.volume)).toBeCloseTo(0.3);
 });
+test('the merge step moves a track to the entry it belongs to',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'shiki:77'),row(2,'shiki:78')],tracks:[['1','OP','1','Band A','First Song',''],['1','OP','2','MindaRyn','like flames','']]});
+  const part2={slug:'title_78',resources:{nodes:[{site:'MAL',externalId:78}]},animethemes:[{type:'OP',sequence:null,slug:'OP1',song:song('Like Flames','MindaRyn'),animethemeentries:[{videos:vid('https://v.animethemes.moe/T78-OP1.webm')}]}]};
+  await page.route(/graphql\.animethemes\.moe/,r=>r.fulfill({json:{data:{findAnimeByExternalSite:[...themes.data.findAnimeByExternalSite,part2]}}}));
+  await page.goto('/index.html#link');await page.locator('#lgo6').click();
+  await expect(page.locator('.lkt.move')).toHaveCount(1);
+  await page.locator('#lsave').click();
+  await expect.poll(()=>JSON.stringify(st.tracks[2])).toBe(JSON.stringify([2,'OP',1,'MindaRyn','Like Flames','https://animethemes.moe/anime/title_78/OP1']));
+  expect(st.tracks.filter(x=>x[4]==='Like Flames').length).toBe(1); // not added a second time
+});

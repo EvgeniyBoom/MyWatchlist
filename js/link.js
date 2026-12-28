@@ -299,22 +299,44 @@ async function runTracks(run){
     lk.done = Math.min(list.length, Math.round((i + 25) / need.length * list.length * 0.9)); drawLink(); await sleep(800);
   }
   lk.done = 0;
+  const plans = new Map();
   for (const r of list) {
     if (run !== lkRun) return;
-    try {
-      const p = trPlan(r.id, await atThemes(malOf(r)), atSlug(malOf(r)));
-      const items = [...p.fix.map(f => ({k:'fix', row:f.row, x:f.to})), ...p.add.map(x => ({k:'add', x})), ...p.dup.map(d => ({k:'dup', row:d}))];
-      if (items.length) lk.tr.push({r, items:items.map(i => ({...i, on:true}))});
-    } catch (e) { console.warn('tracks', r.id, e); }
+    try { if (atFresh(malOf(r))) plans.set(r.id, trPlan(r.id, atCache[malOf(r)].list, atSlug(malOf(r)))); } catch (e) { console.warn('tracks', r.id, e); }
     prog();
   }
+  /* tracks that match nothing in their own entry: look for the song in another entry, first of the same title */
+  const grpOf = id => groups.find(g => g.rows.some(x => x.id == id));
+  const loose = [];
+  plans.forEach((p, id) => p.rest.forEach(x => loose.push(x)));
+  groups.filter(g => g.rows.some(r => plans.has(r.id))).forEach(g => g.rows.filter(r => !plans.has(r.id)).forEach(r => trOf(r.id).forEach(x => loose.push(x))));
+  const same = (a, b) => { const x = trNorm(a), y = trNorm(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x)))); };
+  const moves = new Map();
+  for (const x of loose) {
+    const g = grpOf(x.tid), order = [...(g ? g.rows.filter(r => plans.has(r.id) && r.id != x.tid) : []), ...list.filter(r => plans.has(r.id) && r.id != x.tid && !(g && g.rows.includes(r)))];
+    for (const r of order) {
+      const a = atCache[malOf(r)].list.find(a => a.title && same(a.title, x.title)); if (!a) continue;
+      const p = plans.get(r.id), k = p.add.indexOf(a);
+      if (k >= 0) { p.add.splice(k, 1); moves.set(x, {to:r, a}); } // it becomes that entry's track
+      else moves.set(x, {to:r, a, dup:true}); // that entry has it already
+      break;
+    }
+  }
+  for (const r of list) {
+    const p = plans.get(r.id); if (!p) continue;
+    const items = [...p.fix.map(f => ({k:'fix', row:f.row, x:f.to})), ...p.add.map(x => ({k:'add', x})), ...p.dup.map(d => ({k:'dup', row:d}))];
+    if (items.length) lk.tr.push({r, items:items.map(i => ({...i, on:true}))});
+  }
+  moves.forEach((m, x) => { const src = rows.find(r => r.id == x.tid) || m.to;
+    let g = lk.tr.find(e => e.r.id == src.id); if (!g) { g = {r:src, items:[]}; lk.tr.push(g); }
+    g.items.push(m.dup ? {k:'dup', row:x, on:true, where:m.to} : {k:'move', row:x, x:{...m.a, link:m.a.link || x.link}, to:m.to, on:true}); });
   lk.state = 'review'; drawLink();
 }
 async function saveTracks(){
   lk.state = 'saving'; drawLink();
   try {
     const on = lk.tr.flatMap(g => g.items.filter(i => i.on).map(i => ({...i, tid:g.r.id})));
-    await trUpdate(on.filter(i => i.k === 'fix').map(i => ({row:i.row, x:i.x})));
+    await trUpdate([...on.filter(i => i.k === 'fix').map(i => ({row:i.row, x:i.x})), ...on.filter(i => i.k === 'move').map(i => ({row:i.row, x:i.x, tid:i.to.id}))]);
     await trAppend(on.filter(i => i.k === 'add').map(i => ({tid:i.tid, x:i.x})));
     await trClear(on.filter(i => i.k === 'dup').map(i => i.row));
     lk.got = on.length; await loadAll(); lk.state = 'done'; drawLink(); toast(t().saved);
@@ -354,10 +376,11 @@ function drawLink(){
     return;
   }
   if (lk.step === 6) {
+    const entName = r => [nameOf(r), r.season ? `${L.season} ${r.season}${r.part ? ', ' + L.part + ' ' + r.part : ''}` : (L.fmt[r.fmt] || r.fmt || '')].filter(Boolean).join(' · ');
     const tl = x => `<b>${esc([x.type, x.num].filter(Boolean).join(' '))}</b> ${esc(x.title || '—')}${x.artist ? ` <small>${esc(x.artist)}</small>` : ''}`;
-    b.innerHTML = `<div class="set">${head}${lk.tr.length ? `<p class="lead">${L.lkTrLead}</p>${lk.tr.map((g, i) => `<div class="lki"><h3>${esc(nameOf(g.r))}${g.r.season ? ` <small>${esc(L.season + ' ' + g.r.season)}</small>` : ''}</h3>
+    b.innerHTML = `<div class="set">${head}${lk.tr.length ? `<p class="lead">${L.lkTrLead}</p>${lk.tr.map((g, i) => `<div class="lki"><h3>${esc(nameOf(g.r))}${g.r.season ? ` <small>${esc(L.season + ' ' + g.r.season + (g.r.part ? ', ' + L.part + ' ' + g.r.part : ''))}</small>` : ''}</h3>
       ${g.items.map((it, j) => `<label class="lkr lkc"><input type="checkbox" data-ti="${i}" data-tj="${j}" ${it.on ? 'checked' : ''}> <span class="lkt ${it.k}"><em>${L['lkTr' + it.k[0].toUpperCase() + it.k.slice(1)]}</em>
-        ${it.k === 'fix' ? `${tl(it.row)} → ${tl(it.x)}` : tl(it.k === 'add' ? it.x : it.row)}</span></label>`).join('')}</div>`).join('')}
+        ${it.k === 'fix' ? `${tl(it.row)} → ${tl(it.x)}` : it.k === 'move' ? `${tl(it.row)} → <b>${esc(entName(it.to))}</b>: ${tl(it.x)}` : tl(it.k === 'add' ? it.x : it.row)}${it.where ? ` <small>(${esc(L.lkTrThere)} ${esc(entName(it.where))})</small>` : ''}</span></label>`).join('')}</div>`).join('')}
       <div class="cfm"><span>${L.lkTrHint}</span><button class="btn p" id="lsave">${L.save}</button><a class="btn" href="#list">${L.cancel}</a></div>`
       : `<p>${L.lkTrNone}</p><a class="btn p" href="#list">${L.back}</a>`}</div>`;
     return;
