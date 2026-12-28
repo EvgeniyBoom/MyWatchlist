@@ -8,7 +8,7 @@ test('a note can be written while editing',async({page})=>{
   await page.locator('textarea[data-en="1"]').fill('Посоветовал друг, смотреть с субтитрами');
   await page.locator('[data-save="1"]').click();
   await expect.poll(()=>JSON.stringify(st.writes)).toContain('Посоветовал друг, смотреть с субтитрами');
-  await expect(page.locator('.s .note')).toContainText('Посоветовал друг');
+  await expect(page.locator('.memo')).toContainText('Посоветовал друг');
 });
 test('a single title shows its episodes and gets genres and release date saved',async({page})=>{
   const st=await mockApp(page,{list:[H,row(1,'shiki:77')]});
@@ -27,4 +27,17 @@ test('genres come from GraphQL when the REST API has none yet',async({page})=>{
     r.fulfill({json:q.includes('genres')?{data:{animes:[{genres:[{name:'Fantasy'},{name:'Reincarnation'}]}]}}:{data:{animes:[]}}})});
   await page.goto('/index.html#t-1');
   await expect.poll(()=>JSON.stringify(st.writes)).toContain('Fantasy, Reincarnation');
+});
+
+test('the note stands out on the title page',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'',{note:'Смотреть ради музыки'})]});
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('.memo p')).toHaveText('Смотреть ради музыки');
+});
+test('seasons are ordered by release date, not by when they were added',async({page})=>{
+  const r=(id,season,fmt,date)=>{const x=row(id,'',{date});x[4]=season;x[6]=fmt;x[14]='fr:x';return x};
+  // added in the order: season 3, film, season 1, season 2
+  await mockApp(page,{list:[H,r(1,3,'Сериал','2022-01-10'),r(2,'','Фильм','2021-06-01'),r(3,1,'Сериал','2019-04-05'),r(4,2,'Сериал','')]});
+  await page.goto('/index.html');await expect(page.locator('.c').first()).toBeVisible();const ids=await (page.evaluate(()=>groups.find(g=>g.k==='fr:x').rows.map(r=>r.id)));
+  expect(ids).toEqual([3,2,1,4]); // dated ones by date; one without a date goes last until its date is known
 });

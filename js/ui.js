@@ -1,15 +1,16 @@
 // MyWatchlist: list, title page, settings page
 'use strict';
+/* release date as a number for sorting: text YYYY-MM-DD or a Sheets serial number */
+const relKey=v=>{if(v===''||v==null)return 0;if(typeof v==='number'||/^\d{4,5}$/.test(v))return Math.round((+v-25569)*864e5);const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(v);return m?Date.UTC(+m[1],+m[2]-1,+(m[3]||1)):0};
 function build(){
   const m=new Map();
   rows.forEach(r=>{const k=r.fr||r.ext||r.orig||r.ua||r.ru;if(!m.has(k))m.set(k,{k,rows:[]});m.get(k).rows.push(r)});
   groups=[...m.values()];
   const meta=store.get('meta',{});
   groups.forEach(g=>{
-    g.rows.sort((a,b)=>a.id-b.id);
-    /* once every entry has its own Shikimori ID with a known date, order them by release date */
-    const ids=g.rows.map(r=>shikiId(r));
-    if(g.rows.length>1&&ids.every(i=>i&&meta[i]&&meta[i].d)&&new Set(ids).size===ids.length)g.rows.sort((a,b)=>meta[shikiId(a)].d-meta[shikiId(b)].d||a.id-b.id);
+    /* chronological: by release date (the sheet's «Дата выхода», else the cached one), then season, then the order they were added */
+    const dk=r=>relKey(r.date)||(meta[shikiId(r)]&&meta[shikiId(r)].d*1000)||0;
+    g.rows.sort((a,b)=>{const x=dk(a),y=dk(b);if(x&&y&&x!==y)return x-y;if(x&&!y)return -1;if(y&&!x)return 1;return (a.season&&b.season&&a.fmt===b.fmt?a.season-b.season:0)||a.id-b.id});
     const fc={},fn={};g.rows.forEach(r=>{if(!r.season)fc[r.fmt]=(fc[r.fmt]||0)+1});g.rows.forEach(r=>{if(!r.season&&fc[r.fmt]>1)r._n=fn[r.fmt]=(fn[r.fmt]||0)+1;else delete r._n});
     g.head=g.rows[0];
   });
@@ -209,7 +210,7 @@ function drawPage(){
       <div class="cfm"><span>${chg?`${L.willBe}: <b>${esc(chg)}</b>`:L.noChg}</span><button class="btn p" data-save="${r.id}" ${chg?'':'disabled'}>${L.save}</button><button class="btn" data-cancel="${r.id}">${L.cancel}</button><button class="btn del ${delArm==r.id?'arm':''}" data-del="${r.id}">${delArm==r.id?L.delSure:L.del}</button></div>`
       :`<div class="view"><span class="stbig" style="--sc:${SC[r.status]||'#999'}">${esc(L.st[r.status]||r.status)}</span>
         <div class="rv">${r.rating?`<b>${r.rating}<small> / 10</small></b><span class="meter">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<i class="${n<=r.rating?'f':''}"></i>`).join('')}</span>`:`<span class="none">${r.status==='В планах'?'':L.noR}</span>`}</div></div>`}
-      ${r.note&&!isCheck(r)?`<p class="note" style="margin:10px 0 0">${L.note}: ${esc(r.note)}</p>`:''}</div>`};
+      ${r.note&&!isCheck(r)&&!ed?`<div class="memo"><span>${L.note}</span><p>${esc(r.note)}</p></div>`:''}</div>`};
   const sm=meta[mkey(sel)],own=sm?[n>1?sm.n:'',n>1?sm.y:'',sm.e?`${sm.ea&&sm.ea<sm.e?sm.ea+'/':''}${sm.e} ${L.eps}`:(sm.ea?sm.ea+' '+L.eps:'')].filter(Boolean).join(' · '):'';
   const big=sel.thumb?sel.poster:bigPoster(sel.img||(sm&&sm.p)||sel.poster||h.poster||''); // thumb: a current Shikimori poster was found
   $('pbody').innerHTML=`${big?`<div class="bdw"><div class="bd" style="background-image:url('${esc(big)}')"></div></div>`:''}<div class="hero"><div class="ph hp"><i>${esc(nameOf(h).slice(0,1))}</i>${big?`<img alt="" src="${esc(big)}" data-pm="${sel.poster?sel.id:h.id}">`:''}</div>
