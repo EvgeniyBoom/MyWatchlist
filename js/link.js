@@ -394,7 +394,8 @@ function drawLink(){
   if (lk.step === 7) {
     const ent = x => { const r = rows.find(y => y.id == x.tid); return r ? nameOf(r) + (r.season ? ` · ${L.season} ${r.season}` : '') : ''; };
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkDzLead(lk.got || 0, lk.dz.length)}</p>
-      ${lk.dz.map(x => `<div class="lki"><h3>${esc([x.type, x.num].filter(Boolean).join(' '))} · ${esc(x.title)} <small>${esc(x.artist || '')}</small></h3><p class="note">${esc(ent(x))}</p>${dzCands(x, 'lk')}</div>`).join('')}
+      ${lk.dz.map(x => `<div class="tr"><span class="ty">${esc([x.type, x.num].filter(Boolean).join(' '))}</span><span class="nm">${esc(x.title)}<small>${esc([x.artist, ent(x)].filter(Boolean).join(' · '))}</small></span>
+        <button class="trb${dzPick && dzPick.row == x._row ? ' on' : ''}" data-dzpick="${x._row}">▶? ${L.dzChoose}</button>${dzPick && dzPick.row == x._row ? dzCands(x, 'lk') : ''}</div>`).join('')}
       <a class="btn p" href="#list">${L.close}</a></div>`;
     return;
   }
