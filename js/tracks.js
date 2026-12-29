@@ -231,7 +231,7 @@ $('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.
 
 
 /* a 30-second preview for any track: the same song on Deezer, found only by an exact artist and title */
-const dzMatch = store.get('dzm', {}); // "artist|title" → Deezer track id, 0 = none
+const dzMatch = store.get('dzm2', {}); // "artist|title" → Deezer track id, 0 = none
 const dzKey = x => trNorm(String(x.artist || '').split(',')[0]) + '|' + trNorm(x.title);
 const dzOf = x => dzId(x.link) || dzMatch[dzKey(x)] || 0;
 const dzQ = new Set(); let dzBusy = false;
@@ -242,9 +242,9 @@ async function dzFind(list){
     const x = dzQ.values().next().value; dzQ.delete(x); const k = dzKey(x); if (k in dzMatch) continue;
     const a = String(x.artist).split(',')[0].trim();
     try {
-      const d = await dz('/search', {q:`artist:"${a}" track:"${x.title}"`, limit:5});
+      const d = await dz('/search', {q:`${a} ${x.title}`, limit:10}); // the strict artist:"…" form misses many; the exact check below keeps it safe
       const m = (d.data || []).find(y => y.preview && trNorm(y.title) === trNorm(x.title) && trNorm(y.artist && y.artist.name) === trNorm(a));
-      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm', dzMatch);
+      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm2', dzMatch);
     } catch (e) { console.warn('deezer', e); break; }
     await sleep(250);
   }
