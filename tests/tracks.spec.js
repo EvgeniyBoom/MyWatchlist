@@ -111,3 +111,9 @@ test('the previews step removes extra versions first and keeps its list folded',
   await expect(page.locator('[data-dzpick]')).toHaveCount(0);
   await page.locator('#ldzl').click();await expect(page.locator('[data-dzpick]')).toHaveCount(1);
 });
+test('a language version of a song counts as the same song',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'')],tracks:[['1','OP','1','Stray Kids','TOP',''],['1','OP','1','Stray Kids','TOP -Japanese ver.-','https://animethemes.moe/anime/x/OP1']]});
+  await page.goto('/index.html#link');await page.locator('#lgo7').click();
+  await expect(page.locator('.lead')).toContainText('1');
+  expect(st.tracks.slice(1).filter(x=>x.length).map(x=>x[4])).toEqual(['TOP -Japanese ver.-']);
+});

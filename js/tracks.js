@@ -6,6 +6,8 @@ const TR_TYPES = ['OP', 'ED', 'OST', 'Insert'];
 const malOf = r => shikiId(r) || +((/^mal:(\d+)$/.exec(r.ext || '') || [])[1] || 0);
 /* only an entry with an ID of its own gets themes: seasons that still share one would all get the first season's */
 const trOwn = r => !!malOf(r) && rows.filter(x => x.ext === r.ext).length === 1;
+/* a song's name without its version note: "TOP -Japanese ver.-", "Song (TV Size)", "Song ~Yui final ver.~" are all the same song */
+const trBare = s => trNorm(String(s || '').replace(/\s+-[^-]{2,40}-\s*$/, ' ').replace(/\s*[(\[~～][^)\]~～]*[)\]~～]\s*/g, ' '));
 const trNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 const trOf = id => tracks.filter(x => x.tid == id).sort((a, b) => TR_TYPES.indexOf(a.type) - TR_TYPES.indexOf(b.type) || (+a.num || 0) - (+b.num || 0));
 
@@ -50,7 +52,7 @@ function trPlan(id, list, slug){
   pass((x, a) => T(x) && T(x) === T(a) && A(x) && A(x) === A(a));
   pass((x, a) => +x.num === +a.num && (!T(x) || T(x) === T(a) || artOk(x, a)));
   pass((x, a) => T(x) && T(x) === T(a) && artOk(x, a));
-  pass((x, a) => T(x) && T(x) === T(a)); // another singer's version of the song: becomes the one kept
+  pass((x, a) => trBare(x.title) && trBare(x.title) === trBare(a.title)); // another singer's or language version of the song: becomes the one kept
   for (const a of list) {
     const m = pairs.get(a);
     if (!m) { add.push(a); continue; }
@@ -59,14 +61,15 @@ function trPlan(id, list, slug){
   }
   // the same song written down more than once
   // the same song written down more than once, other singers' versions included: one version is kept
-  for (const [a, m] of pairs) mine.filter(x => !used.has(x) && x.type === a.type && T(x) && (T(x) === T(m) || T(x) === T(a))).forEach(x => { used.add(x); dup.push(x); });
+  for (const [a, m] of pairs) mine.filter(x => !used.has(x) && x.type === a.type && trBare(x.title) && (trBare(x.title) === trBare(m.title) || trBare(x.title) === trBare(a.title))).forEach(x => { used.add(x); dup.push(x); });
   return {fix, add, dup, rest:mine.filter(x => !used.has(x))};
 }
 
 /* other singers' versions of a song in one entry: the lowest number is kept, the rest are extra */
 function trExtra(list){
   const first = new Map(), extra = [];
-  [...list].sort((a, b) => (+a.num || 0) - (+b.num || 0)).forEach(x => { const t0 = trNorm(x.title); if (!t0) return; const k = x.tid + '|' + x.type + '|' + t0;
+  const at = x => /animethemes\.moe/.test(x.link || '') ? 0 : 1; // the AnimeThemes name is kept when numbers are equal
+  [...list].sort((a, b) => (+a.num || 0) - (+b.num || 0) || at(a) - at(b)).forEach(x => { const t0 = trBare(x.title); if (!t0) return; const k = x.tid + '|' + x.type + '|' + t0;
     if (first.has(k)) extra.push(x); else first.set(k, x); });
   return extra;
 }
