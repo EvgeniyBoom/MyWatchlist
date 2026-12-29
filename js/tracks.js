@@ -41,16 +41,22 @@ function trPlan(id, list, slug){
   // tracks of another anime (left from an entry that was deleted, whose number this one got): AnimeThemes links show it
   if (slug) trOf(id).forEach(x => { const m = /^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link || ''); if (m && m[1] !== slug) { used.add(x); dup.push(x); } });
   const mine = trOf(id).filter(x => !used.has(x));
+  const T = x => trNorm(x.title), A = x => trNorm(String(x.artist || '').split(',')[0]);
+  const artOk = (x, a) => !A(x) || !A(a) || A(x) === A(a);
+  // pass 1: the same song (title and artist) wherever it is numbered; pass 2: the same number; pass 3: the same title with no artist against it
+  const pairs = new Map();
+  const pass = test => list.forEach(a => { if (pairs.has(a)) return; const m = mine.find(x => !used.has(x) && x.type === a.type && test(x, a)); if (m) { used.add(m); pairs.set(a, m); } });
+  pass((x, a) => T(x) && T(x) === T(a) && A(x) && A(x) === A(a));
+  pass((x, a) => +x.num === +a.num && (!T(x) || T(x) === T(a) || artOk(x, a)));
+  pass((x, a) => T(x) && T(x) === T(a) && artOk(x, a));
   for (const a of list) {
-    let m = mine.find(x => !used.has(x) && x.type === a.type && +x.num === +a.num);
-    if (!m && a.title) m = mine.find(x => !used.has(x) && x.type === a.type && trNorm(x.title) && trNorm(x.title) === trNorm(a.title));
+    const m = pairs.get(a);
     if (!m) { add.push(a); continue; }
-    used.add(m);
     if (String(m.num) !== String(a.num) || (a.title && m.title !== a.title) || (a.artist && m.artist !== a.artist) || (a.link && !m.link))
       fix.push({row:m, to:{type:a.type, num:a.num, title:a.title || m.title, artist:a.artist || m.artist, link:m.link || a.link}});
-    // the same song written down more than once
-    mine.filter(x => !used.has(x) && x.type === a.type && (+x.num === +a.num || (trNorm(x.title) && trNorm(x.title) === trNorm(a.title)))).forEach(x => { used.add(x); dup.push(x); });
   }
+  // the same song written down more than once
+  for (const [a, m] of pairs) mine.filter(x => !used.has(x) && x.type === a.type && ((T(x) === T(m) || T(x) === T(a)) && (A(x) === A(m) || A(x) === A(a) || !A(x)))).forEach(x => { used.add(x); dup.push(x); });
   return {fix, add, dup, rest:mine.filter(x => !used.has(x))};
 }
 
@@ -77,7 +83,10 @@ async function autoTracks(r){
   if (!trOwn(r) || trTried.has(r.id)) return false; trTried.add(r.id);
   try {
     const list = await atThemes(malOf(r)), slug = atSlug(malOf(r)), p = trPlan(r.id, list, slug);
-    const wrong = p.dup.filter(x => (/^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link) || [])[1] !== slug && /animethemes\.moe/.test(x.link));
+    const copy = x => ['type', 'num', 'title', 'artist'].map(k => trNorm(x[k])).join('|'), firsts = new Map();
+    trOf(r.id).forEach(x => { if (!firsts.has(copy(x))) firsts.set(copy(x), x); });
+    const same = trOf(r.id).filter(x => firsts.get(copy(x)) !== x); // exact copies are removed by themselves
+    const wrong = same.concat(p.dup.filter(x => (/^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link) || [])[1] !== slug && /animethemes\.moe/.test(x.link)));
     if (!p.add.length && !wrong.length) return false;
     await trClear(wrong); await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
   } catch (e) { console.warn('tracks', e); trFail.add(r.id); return false; } // a failed try is repeated on the next visit
@@ -231,7 +240,7 @@ $('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.
 
 
 /* a 30-second preview for any track: the same song on Deezer, found only by an exact artist and title */
-const dzMatch = store.get('dzm2', {}); // "artist|title" → Deezer track id, 0 = none
+const dzMatch = store.get('dzm3', {}); // "artist|title" → Deezer track id, 0 = none
 const dzKey = x => trNorm(String(x.artist || '').split(',')[0]) + '|' + trNorm(x.title);
 const dzOf = x => dzId(x.link) || dzMatch[dzKey(x)] || 0;
 const dzQ = new Set(); let dzBusy = false;
@@ -243,8 +252,11 @@ async function dzFind(list){
     const a = String(x.artist).split(',')[0].trim();
     try {
       const d = await dz('/search', {q:`${a} ${x.title}`, limit:10}); // the strict artist:"…" form misses many; the exact check below keeps it safe
-      const m = (d.data || []).find(y => y.preview && trNorm(y.title) === trNorm(x.title) && trNorm(y.artist && y.artist.name) === trNorm(a));
-      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm2', dzMatch);
+      const bare = t => trNorm(String(t).replace(/\s*[(\[~～][^)\]~～]*[)\]~～]\s*/g, ' ')), bad = /instrumental|karaoke|off vocal|cover|remix|tv size|piano/i;
+      const same = y => y.preview && trNorm(y.artist && y.artist.name) === trNorm(a);
+      const m = (d.data || []).find(y => same(y) && trNorm(y.title) === trNorm(x.title))
+        || (d.data || []).find(y => same(y) && !bad.test(y.title) && bare(y.title) && bare(y.title) === bare(x.title)); // "(Original Ver.)" and the like
+      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm3', dzMatch);
     } catch (e) { console.warn('deezer', e); break; }
     await sleep(250);
   }
