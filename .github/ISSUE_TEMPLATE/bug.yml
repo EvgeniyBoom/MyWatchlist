@@ -1,0 +1,20 @@
+name: 🐞 Ошибка
+description: Что-то работает не так
+title: "Ошибка: "
+labels: ["ошибка"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что делала и что пошло не так. Скриншот можно вставить сюда же (Ctrl+V).
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Где
+      options:
+        - Компьютер
+        - Телефон
+        - И там, и там

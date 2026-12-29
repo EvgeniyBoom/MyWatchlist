@@ -1,0 +1,23 @@
+name: 💡 Идея
+description: Что можно добавить или сделать удобнее
+title: "Идея: "
+labels: ["идея"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что хочется
+      description: Опиши идею своими словами. Можно коротко.
+      placeholder: Например, чтобы на странице тайтла было видно, сколько серий осталось
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем
+      description: Что это даст или что сейчас неудобно. Необязательно.
+  - type: textarea
+    id: more
+    attributes:
+      label: Картинки и ссылки
+      description: Сюда можно вставить скриншот (Ctrl+V) или ссылку на пример. Необязательно.
