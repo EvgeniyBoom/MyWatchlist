@@ -69,8 +69,3 @@ test('the merge step moves a track to the entry it belongs to',async({page})=>{
   await expect.poll(()=>JSON.stringify(st.tracks[2])).toBe(JSON.stringify([2,'OP',1,'MindaRyn','Like Flames','https://animethemes.moe/anime/title_78/OP1']));
   expect(st.tracks.filter(x=>x[4]==='Like Flames').length).toBe(1); // not added a second time
 });
-test('the whole soundtrack opens as a search on YouTube and Spotify',async({page})=>{
-  await mockApp(page,{list:[H,row(1,'')]});await page.goto('/index.html#t-1');
-  await expect(page.locator('.ostq a').first()).toHaveAttribute('href','https://www.youtube.com/results?search_query=Title%201%20original%20soundtrack');
-  await expect(page.locator('[data-ost]')).toHaveCount(0);
-});

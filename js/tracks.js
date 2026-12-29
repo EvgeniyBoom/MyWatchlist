@@ -106,7 +106,7 @@ function trBlock(sel){
       <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button></div>`;
   };
   return `<div class="ht"><h3>${L.tracks}</h3>${list.length ? list.map(item).join('') : `<p class="note">${trOwn(sel) && !trTried.has(sel.id) ? L.trLoading : L.tracksNone}</p>`}
-    ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<div class="acts trn"><button class="btn" data-trnew="1">${L.trAdd}</button>${ostLinks(sel)}</div>`}</div>`;
+    ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<div class="acts trn"><button class="btn" data-trnew="1">${L.trAdd}</button></div>`}</div>`;
 }
 $('pbody').addEventListener('click', async e => {
   const el = e.target.closest('[data-ost],[data-ostq],[data-osta],[data-ostback],[data-ostx],[data-ostadd],[data-dz],[data-dzt],[data-tred],[data-trnew],[data-trx],[data-trsave],[data-trdel]'); if (!el) return;
@@ -229,10 +229,3 @@ $('pbody').addEventListener('change', e => { const c = e.target.closest('input[d
   const b = document.querySelector('[data-ostadd]'); if (b) { b.disabled = !ost.sel.size; b.textContent = t().ostAdd(ost.sel.size); } });
 $('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ost-q') { e.preventDefault(); const b = document.querySelector('[data-ostq]'); if (b) b.click(); } });
 
-/* the whole soundtrack: one search on YouTube and Spotify, by the English or original name */
-function ostLinks(sel){
-  const L = t(), m = store.get('meta', {})[shikiId(sel)] || {}, name = m.en || String(sel.orig || '').split(' / ')[0] || sel.ru || sel.ua;
-  if (!name) return '';
-  const q = encodeURIComponent(name + ' original soundtrack');
-  return `<span class="ostq">♫ ${L.ostFull}: <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube</a> <a href="https://open.spotify.com/search/${q}/albums" target="_blank" rel="noopener">Spotify</a></span>`;
-}
