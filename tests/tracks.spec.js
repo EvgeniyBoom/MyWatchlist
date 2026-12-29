@@ -69,3 +69,12 @@ test('the merge step moves a track to the entry it belongs to',async({page})=>{
   await expect.poll(()=>JSON.stringify(st.tracks[2])).toBe(JSON.stringify([2,'OP',1,'MindaRyn','Like Flames','https://animethemes.moe/anime/title_78/OP1']));
   expect(st.tracks.filter(x=>x[4]==='Like Flames').length).toBe(1); // not added a second time
 });
+test('a track gets a 30-second preview only when Deezer has the exact same song',async({page})=>{
+  await mockApp(page,{list:[H,row(1,'')],tracks:[['1','OP','1','Band A','First Song',''],['1','ED','1','Singer B','Ending Song','']]});
+  const hit={data:[{id:900,title:'First Song',preview:'https://cdnt-preview.dzcdn.net/x.mp3',artist:{name:'Band A'}}]},miss={data:[{id:901,title:'Ending Song (Cover)',preview:'https://cdnt-preview.dzcdn.net/y.mp3',artist:{name:'Someone'}}]};
+  await page.route(/api\.deezer\.com/,r=>{const u=new URL(r.request().url()),cb=u.searchParams.get('callback'),q=u.searchParams.get('q')||'';
+    r.fulfill({contentType:'text/javascript',body:`${cb}(${JSON.stringify(u.pathname==='/track/900'?hit.data[0]:q.includes('First')?hit:miss)})`})});
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('[data-dzt="900"]')).toHaveCount(1);
+  await expect(page.locator('[data-dzt]')).toHaveCount(1); // the cover is not taken
+});

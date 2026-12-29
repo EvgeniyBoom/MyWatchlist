@@ -100,7 +100,7 @@ function trBlock(sel){
     const key = x._row;
     return `<div class="tr"><span class="ty">${esc([x.type, x.num].filter(Boolean).join(' ') || '♪')}</span>
       <span class="nm">${esc(x.title || x.artist || '')}${x.title && x.artist ? `<small>${esc(x.artist)}</small>` : ''}</span>
-      ${dzId(x.link) ? `<button class="trb${dzPlaying === 'd' + dzId(x.link) ? ' on' : ''}" data-dzt="${dzId(x.link)}" aria-label="${esc(L.ostPrev)}">${dzPlaying === 'd' + dzId(x.link) ? '❚❚' : '▶'} 30s</button>` : x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
+      ${dzOf(x) ? `<button class="trb${dzPlaying === 'd' + dzOf(x) ? ' on' : ''}" data-dzt="${dzOf(x)}" aria-label="${esc(L.ostPrev)}">${dzPlaying === 'd' + dzOf(x) ? '❚❚' : '▶'} 30s</button>` : ''}${dzId(x.link) ? '' : x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a>
       <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button></div>`;
@@ -229,3 +229,25 @@ $('pbody').addEventListener('change', e => { const c = e.target.closest('input[d
   const b = document.querySelector('[data-ostadd]'); if (b) { b.disabled = !ost.sel.size; b.textContent = t().ostAdd(ost.sel.size); } });
 $('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ost-q') { e.preventDefault(); const b = document.querySelector('[data-ostq]'); if (b) b.click(); } });
 
+
+/* a 30-second preview for any track: the same song on Deezer, found only by an exact artist and title */
+const dzMatch = store.get('dzm', {}); // "artist|title" → Deezer track id, 0 = none
+const dzKey = x => trNorm(String(x.artist || '').split(',')[0]) + '|' + trNorm(x.title);
+const dzOf = x => dzId(x.link) || dzMatch[dzKey(x)] || 0;
+const dzQ = new Set(); let dzBusy = false;
+async function dzFind(list){
+  list.filter(x => x.title && x.artist && !dzId(x.link) && !(dzKey(x) in dzMatch)).forEach(x => dzQ.add(x));
+  if (dzBusy || !dzQ.size) return; dzBusy = true; let found = false;
+  while (dzQ.size) {
+    const x = dzQ.values().next().value; dzQ.delete(x); const k = dzKey(x); if (k in dzMatch) continue;
+    const a = String(x.artist).split(',')[0].trim();
+    try {
+      const d = await dz('/search', {q:`artist:"${a}" track:"${x.title}"`, limit:5});
+      const m = (d.data || []).find(y => y.preview && trNorm(y.title) === trNorm(x.title) && trNorm(y.artist && y.artist.name) === trNorm(a));
+      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm', dzMatch);
+    } catch (e) { console.warn('deezer', e); break; }
+    await sleep(250);
+  }
+  dzBusy = false;
+  if (found && cur && !trEd) drawPage();
+}

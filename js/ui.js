@@ -243,6 +243,7 @@ function drawPage(){
     const m=store.get('meta',{}),found=g.rows.map(r=>({id:r.id,url:(m[tvKey(r)]||{}).p})).filter(f=>f.url&&rows.find(r=>r.id==f.id)?.img!==f.url);
     if(cur===g&&selId===sel0&&!editing.size&&!nameEd)drawPage();savePosters(found)})}
   if(/^mal:/.test(sel.ext||'')){const s0=selId;hikkaSlug(sel).then(ok=>{if(ok&&selId===s0&&!editing.size&&!nameEd)drawPage()})}
+  dzFind(trOf(sel.id));
   if(trOwn(sel)&&!trTried.has(sel.id)){const s0=selId;autoTracks(sel).then(ok=>{if(selId!==s0||editing.size||nameEd||trEd)return;cur=groups.find(x=>x.rows.some(r=>r.id==s0))||cur;drawPage()})}
   /* genres and release date missing (e.g. added after the data check): fetch once and save to the sheet */
   const miss=g.rows.filter(r=>r.ext&&(!r.genres||!r.date)&&!adTried.has(r.id));
