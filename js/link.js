@@ -356,7 +356,7 @@ async function runPreviews(run){
     }
     prog();
   }
-  lk.dz = list.filter(x => !dzOf(x)); lk.state = 'review'; drawLink();
+  lk.dz = list.filter(x => !dzOf(x) && (dzC[dzKey(x)] || []).length); lk.state = 'review'; drawLink(); // nothing to offer: not shown
 }
 
 /* ---------- screen ---------- */
