@@ -109,10 +109,10 @@ function trBlock(sel){
     const key = x._row;
     return `<div class="tr"><span class="ty">${esc([x.type, x.num].filter(Boolean).join(' ') || '♪')}</span>
       <span class="nm">${esc(x.title || x.artist || '')}${x.title && x.artist ? `<small>${esc(x.artist)}</small>` : ''}</span>
-      ${dzOf(x) ? `<button class="trb${dzPlaying === 'd' + dzOf(x) ? ' on' : ''}" data-dzt="${dzOf(x)}" aria-label="${esc(L.ostPrev)}">${dzPlaying === 'd' + dzOf(x) ? '❚❚' : '▶'} 30s</button>` : ''}${dzId(x.link) ? '' : x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
+      ${dzOf(x) ? `<button class="trb${dzPlaying === 'd' + dzOf(x) ? ' on' : ''}" data-dzt="${dzOf(x)}" aria-label="${esc(L.ostPrev)}">${dzPlaying === 'd' + dzOf(x) ? '❚❚' : '▶'} 30s</button>` : x.title && dzMatch[dzKey(x)] === 0 ? `<button class="trb ic2" data-dzpick="${key}" title="${esc(L.dzPickT)}">▶?</button>` : ''}${dzId(x.link) ? '' : x.link && !/animethemes\.moe/.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${L.trLink}</a>` : ''}
       <a href="https://www.youtube.com/results?search_query=${q(x)}" target="_blank" rel="noopener">YouTube</a>
       <a href="https://open.spotify.com/search/${q(x)}" target="_blank" rel="noopener">Spotify</a>
-      <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button></div>`;
+      <button class="trb ic" data-tred="${key}" aria-label="${esc(L.edit)}">✎</button>${dzPick && dzPick.row == key ? dzCands(x, 'pg') : ''}</div>`;
   };
   return `<div class="ht"><h3>${L.tracks}</h3>${list.length ? list.map(item).join('') : `<p class="note">${trOwn(sel) && !trTried.has(sel.id) ? L.trLoading : L.tracksNone}</p>`}
     ${trEd && trEd.id === 'new' ? form(trEd.v, true) : `<div class="acts trn"><button class="btn" data-trnew="1">${L.trAdd}</button></div>`}</div>`;
@@ -159,12 +159,13 @@ let ost = null, dzPlaying = ''; // ost: {tid, q, albums, album, tracks, sel:Set,
 const dzAudio = new Audio(); dzAudio.preload = 'none';
 { const v = store.get('vol', null); if (v) { dzAudio.volume = v.v; dzAudio.muted = v.m; } }
 dzAudio.addEventListener('volumechange', () => store.set('vol', {v:dzAudio.volume, m:dzAudio.muted}));
-dzAudio.addEventListener('ended', () => { dzPlaying = ''; if (cur) drawPage(); });
+dzAudio.addEventListener('ended', () => { dzPlaying = ''; dzRedraw(); });
 function dzStop(){ dzAudio.pause(); dzPlaying = ''; }
+const dzRedraw = () => (document.body.classList.contains('lk') ? drawLink() : cur && drawPage());
 async function dzPlay(key, url){
-  if (dzPlaying === key) { dzStop(); drawPage(); return; }
-  dzAudio.src = url; dzPlaying = key; drawPage();
-  try { await dzAudio.play(); } catch (e) { dzPlaying = ''; drawPage(); toast(t().ostNoPrev, 3000); }
+  if (dzPlaying === key) { dzStop(); dzRedraw(); return; }
+  dzAudio.src = url; dzPlaying = key; dzRedraw();
+  try { await dzAudio.play(); } catch (e) { dzPlaying = ''; dzRedraw(); toast(t().ostNoPrev, 3000); }
 }
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /* names to search by: English from Shikimori when there is one, then the original */
@@ -239,27 +240,67 @@ $('pbody').addEventListener('change', e => { const c = e.target.closest('input[d
 $('pbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ost-q') { e.preventDefault(); const b = document.querySelector('[data-ostq]'); if (b) b.click(); } });
 
 
-/* a 30-second preview for any track: the same song on Deezer, found only by an exact artist and title */
-const dzMatch = store.get('dzm3', {}); // "artist|title" → Deezer track id, 0 = none
+/* a 30-second preview for any track: the same song on Deezer, found by artist and title */
+const dzMatch = store.get('dzm4', {}); // "artist|title" → Deezer track id, 0 = none
+const dzC = {}; // "artist|title" → candidates seen in the last search (this visit only)
 const dzKey = x => trNorm(String(x.artist || '').split(',')[0]) + '|' + trNorm(x.title);
 const dzOf = x => dzId(x.link) || dzMatch[dzKey(x)] || 0;
+const dzBare = t => trNorm(String(t).replace(/\s*[(\[~～][^)\]~～]*[)\]~～]\s*/g, ' ')), dzBad = /instrumental|karaoke|off vocal|cover|remix|tv size|piano|lofi|8-bit/i;
+/* "Mai Sakurajima (CV: Asami Seto)" is Asami Seto: a name inside the other counts */
+const dzArt = (y, x) => { const d = trNorm(y.artist && y.artist.name); return !!d && String(x.artist || '').split(',').map(trNorm).some(a => a.length >= 3 && (d === a || (a.length >= 5 && (d.includes(a) || a.includes(d))))); };
+const dzBest = (x, list) => list.find(y => y.preview && dzArt(y, x) && trNorm(y.title) === trNorm(x.title))
+  || list.find(y => y.preview && dzArt(y, x) && !dzBad.test(y.title) && dzBare(y.title) && dzBare(y.title) === dzBare(x.title));
+async function dzLook(x){ // search, keep the candidates, return the sure match or null
+  const a = String(x.artist || '').split(',')[0].trim(), seen = new Map();
+  for (const q of [`${a} ${x.title}`, x.title]) {
+    if (!q.trim()) continue;
+    const d = await dz('/search', {q, limit:15}); (d.data || []).forEach(y => { if (y.preview && !seen.has(y.id)) seen.set(y.id, y); });
+    const m = dzBest(x, [...seen.values()]); if (m) { dzC[dzKey(x)] = [...seen.values()]; return m; }
+  }
+  const tb = dzBare(x.title);
+  dzC[dzKey(x)] = [...seen.values()].sort((p, q) => (dzBare(q.title).includes(tb) - dzBare(p.title).includes(tb)) || (dzArt(q, x) - dzArt(p, x))).slice(0, 8);
+  return null;
+}
 const dzQ = new Set(); let dzBusy = false;
 async function dzFind(list){
-  list.filter(x => x.title && x.artist && !dzId(x.link) && !(dzKey(x) in dzMatch)).forEach(x => dzQ.add(x));
+  list.filter(x => x.title && !dzId(x.link) && !(dzKey(x) in dzMatch)).forEach(x => dzQ.add(x));
   if (dzBusy || !dzQ.size) return; dzBusy = true; let found = false;
   while (dzQ.size) {
     const x = dzQ.values().next().value; dzQ.delete(x); const k = dzKey(x); if (k in dzMatch) continue;
-    const a = String(x.artist).split(',')[0].trim();
-    try {
-      const d = await dz('/search', {q:`${a} ${x.title}`, limit:10}); // the strict artist:"…" form misses many; the exact check below keeps it safe
-      const bare = t => trNorm(String(t).replace(/\s*[(\[~～][^)\]~～]*[)\]~～]\s*/g, ' ')), bad = /instrumental|karaoke|off vocal|cover|remix|tv size|piano/i;
-      const same = y => y.preview && trNorm(y.artist && y.artist.name) === trNorm(a);
-      const m = (d.data || []).find(y => same(y) && trNorm(y.title) === trNorm(x.title))
-        || (d.data || []).find(y => same(y) && !bad.test(y.title) && bare(y.title) && bare(y.title) === bare(x.title)); // "(Original Ver.)" and the like
-      dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm3', dzMatch);
-    } catch (e) { console.warn('deezer', e); break; }
+    try { const m = await dzLook(x); dzMatch[k] = m ? m.id : 0; if (m) found = true; store.set('dzm4', dzMatch); }
+    catch (e) { console.warn('deezer', e); break; }
     await sleep(250);
   }
   dzBusy = false;
   if (found && cur && !trEd) drawPage();
 }
+/* picking by hand when there is no sure match: candidates with their own ▶ */
+let dzPick = null; // {key, row: track}
+function dzCands(x, where){
+  const L = t(), list = dzC[dzKey(x)];
+  if (!list) return `<div class="dzc"><p class="note">${L.ostBusy}</p></div>`;
+  if (!list.length) return `<div class="dzc"><p class="note">${L.dzNone}</p><button class="btn" data-dzno="${x._row}">${L.close}</button></div>`;
+  return `<div class="dzc">${list.map(y => `<div class="tr"><button class="trb${dzPlaying === 'c' + y.id ? ' on' : ''}" data-dzc="${y.id}" data-u="${esc(y.preview)}">${dzPlaying === 'c' + y.id ? '❚❚' : '▶'}</button>
+    <span class="nm">${esc(y.title)}<small>${esc(y.artist.name)} · ${esc(y.album && y.album.title || '')}</small></span>
+    <button class="btn" data-dzset="${y.id}" data-r="${x._row}" data-w="${where}">${L.dzThis}</button></div>`).join('')}
+    <button class="btn" data-dzno="${x._row}" data-w="${where}">${L.dzNoMatch}</button></div>`;
+}
+async function dzSet(row, id){ // the pick is written to «Ссылка», so it is kept in the sheet and on every device
+  const x = tracks.find(y => String(y._row) === String(row)); if (!x) return;
+  await trUpdate([{row:x, x:{type:x.type, num:x.num, title:x.title, artist:x.artist, link:id ? `https://www.deezer.com/track/${id}` : x.link}}]);
+  dzMatch[dzKey(x)] = id; store.set('dzm4', dzMatch);
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-dzc],[data-dzset],[data-dzno],[data-dzpick]'); if (!el) return;
+  e.stopPropagation(); e.preventDefault(); const d = el.dataset, redraw = () => (cur && document.body.classList.contains('pg') ? drawPage() : drawLink());
+  if (d.dzc) { if (dzPlaying === 'c' + d.dzc) { dzStop(); redraw(); } else dzPlay('c' + d.dzc, d.u); return; }
+  if (d.dzpick) { const x = tracks.find(y => String(y._row) === d.dzpick); if (!x) return; dzPick = {row:d.dzpick}; redraw();
+    if (!dzC[dzKey(x)]) { try { await dzLook(x); } catch (err) { dzC[dzKey(x)] = []; } redraw(); } return; }
+  if (d.dzno) { const x = tracks.find(y => String(y._row) === d.dzno); dzStop(); dzPick = null; if (d.w === 'lk' && lk.dz) lk.dz = lk.dz.filter(y => y !== x); redraw(); return; }
+  if (d.dzset) { el.disabled = true; dzStop();
+    try { await dzSet(d.r, +d.dzset); await loadAll(); dzPick = null;
+      if (d.w === 'lk' && lk.dz) { lk.dz = lk.dz.filter(y => String(y._row) !== d.r); lk.got = (lk.got || 0) + 1; }
+      else cur = groups.find(g => g.k === (cur && cur.k)) || cur;
+      redraw(); toast(t().saved); }
+    catch (err) { console.error(err); el.disabled = false; toast(t().saveErr, 4000); } }
+}, true);

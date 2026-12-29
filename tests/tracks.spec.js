@@ -88,3 +88,16 @@ test('two versions of one song are told apart by artist, and exact copies go',as
   const left=st.tracks.slice(1).filter(x=>x.length);
   expect(left.map(x=>x[1]+x[2]+' '+x[3]).sort()).toEqual(['OP1 lia','OP2 LiSA']);
 });
+test('a character credit counts as the singer, and a doubtful preview is picked by hand',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'')],tracks:[['1','ED','2','Asami Seto','Fukashigi no Karte',''],['1','ED','3','Nao Touyama','Fukashigi no Karte','']]});
+  const res={data:[{id:700,title:'Fukashigi no KARTE',preview:'https://cdnt-preview.dzcdn.net/m.mp3',artist:{name:'Mai Sakurajima(CV:Asami Seto)'},album:{title:'Single'}},
+    {id:701,title:'Fukashigi no KARTE All Heroine Version',preview:'https://cdnt-preview.dzcdn.net/h.mp3',artist:{name:'Mai Sakurajima(CV:Asami Seto)'},album:{title:'All'}}]};
+  await page.route(/api\.deezer\.com/,r=>{const u=new URL(r.request().url()),cb=u.searchParams.get('callback');r.fulfill({contentType:'text/javascript',body:`${cb}(${JSON.stringify(res)})`})});
+  await page.goto('/index.html#t-1');
+  await expect(page.locator('[data-dzt="700"]')).toHaveCount(1);
+  await page.locator('[data-dzpick]').click();
+  await expect(page.locator('.dzc [data-dzset]')).toHaveCount(2);
+  await page.locator('.dzc [data-dzset="701"]').click();
+  await expect.poll(()=>st.tracks[2][5]).toBe('https://www.deezer.com/track/701');
+  await expect(page.locator('[data-dzt]')).toHaveCount(2);
+});

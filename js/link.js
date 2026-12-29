@@ -343,6 +343,22 @@ async function saveTracks(){
   } catch (e) { console.error(e); lk.state = 'review'; drawLink(); toast(t().saveErr, 4000); }
 }
 
+/* ---------- previews: find each track on Deezer, show the doubtful ones to pick by hand ---------- */
+async function runPreviews(run){
+  const list = tracks.filter(x => x.title && !dzId(x.link));
+  Object.assign(lk, {step:7, state:'run', done:0, total:list.length, got:0, dz:[]}); drawLink();
+  for (const x of list) {
+    if (run !== lkRun) return;
+    const k = dzKey(x);
+    if (!(k in dzMatch) || (!dzMatch[k] && !dzC[k])) {
+      try { const m = await dzLook(x); dzMatch[k] = m ? m.id : 0; store.set('dzm4', dzMatch); if (m) lk.got++; } catch (e) { console.warn('deezer', e); }
+      await sleep(250);
+    }
+    prog();
+  }
+  lk.dz = list.filter(x => !dzOf(x)); lk.state = 'review'; drawLink();
+}
+
 /* ---------- screen ---------- */
 function drawLink(){
   const L = t(), b = $('lbody');
@@ -352,7 +368,7 @@ function drawLink(){
     const a = idTargets().length, c = linkTargets().length, d = dataTargets().length;
     b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkIntro}</p>
       <ol class="lksteps">${L.lkSteps.map((s, i) => `<li><b>${s}</b> <span class="note">${i === 3 ? L.lkAll : L.lkCount([a, c, d][i])}</span></li>`).join('')}</ol>
-      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button><button class="btn" id="lgo5">${L.lkOnly5}</button><button class="btn" id="lgo6">${L.lkOnly6}</button></div></div>`;
+      <div class="acts"><button class="btn p" id="lgo">${L.lkStart}</button><button class="btn" id="lgo4">${L.lkOnly4}</button><button class="btn" id="lgo5">${L.lkOnly5}</button><button class="btn" id="lgo6">${L.lkOnly6}</button><button class="btn" id="lgo7">${L.lkOnly7}</button></div></div>`;
     return;
   }
   if (lk.state === 'run') {
@@ -373,6 +389,13 @@ function drawLink(){
       return `<div class="lki ${it.ok ? '' : 'warn'}"><h3>${esc(nameOf(g.head))}</h3><div class="lkr"><span class="${it.ok ? '' : 'q'}">${esc([L.cat[g.head.cat] || g.head.cat, g.rows.length > 1 ? L.seasons(g.rows.length) : L.fmt[g.head.fmt] || g.head.fmt].filter(Boolean).join(' · '))}</span>
         <select data-ii="${idx}"><option value="">${L.lkSkip}</option>${it.cands.map(c => `<option value="${esc(c.ext)}" ${c.ext === it.pick ? 'selected' : ''}>${esc([c.ru || c.ua || c.orig, c.orig && (c.ru || c.ua) ? c.orig : '', L.fmt[c.kind] || c.kind, c.year, /^mal:/.test(c.ext) ? 'Hikka' : ''].filter(Boolean).join(' · '))}</option>`).join('')}</select></div></div>`; };
     b.innerHTML = `<div class="set">${head}${parts(lk.ids, item)}${foot}</div>`;
+    return;
+  }
+  if (lk.step === 7) {
+    const ent = x => { const r = rows.find(y => y.id == x.tid); return r ? nameOf(r) + (r.season ? ` · ${L.season} ${r.season}` : '') : ''; };
+    b.innerHTML = `<div class="set">${head}<p class="lead">${L.lkDzLead(lk.got || 0, lk.dz.length)}</p>
+      ${lk.dz.map(x => `<div class="lki"><h3>${esc([x.type, x.num].filter(Boolean).join(' '))} · ${esc(x.title)} <small>${esc(x.artist || '')}</small></h3><p class="note">${esc(ent(x))}</p>${dzCands(x, 'lk')}</div>`).join('')}
+      <a class="btn p" href="#list">${L.close}</a></div>`;
     return;
   }
   if (lk.step === 6) {
@@ -407,6 +430,7 @@ $('lback').onclick = () => { lkRun++; lk = {state:'intro'}; goList(); };
 $('lbody').addEventListener('click', e => {
   if (e.target.id === 'lgo') { const run = ++lkRun; runIds(run); }
   if (e.target.id === 'lgo5') { const run = ++lkRun; runPosters(run); }
+  if (e.target.id === 'lgo7') { const run = ++lkRun; runPreviews(run); }
   if (e.target.id === 'lgo6') { const run = ++lkRun; runTracks(run); }
   if (e.target.id === 'lgo4') { const run = ++lkRun; lk.got = 0; runMerge(run); }
   if (e.target.id === 'lsave') { if (lk.step === 1) saveIds(); else if (lk.step === 4) saveMerge(); else if (lk.step === 6) saveTracks(); else saveLinks(); }
