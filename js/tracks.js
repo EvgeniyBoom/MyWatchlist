@@ -63,6 +63,14 @@ function trPlan(id, list, slug){
   return {fix, add, dup, rest:mine.filter(x => !used.has(x))};
 }
 
+/* other singers' versions of a song in one entry: the lowest number is kept, the rest are extra */
+function trExtra(list){
+  const first = new Map(), extra = [];
+  [...list].sort((a, b) => (+a.num || 0) - (+b.num || 0)).forEach(x => { const t0 = trNorm(x.title); if (!t0) return; const k = x.tid + '|' + x.type + '|' + t0;
+    if (first.has(k)) extra.push(x); else first.set(k, x); });
+  return extra;
+}
+
 /* ---------- writing to «Треки» ---------- */
 const trRow = (tid, x) => { const w = Math.max(...Object.values(tcols)) + 1, row = Array(w).fill('');
   const v = {tid, type:x.type, num:x.num, artist:x.artist || '', title:x.title || '', link:x.link || ''};
@@ -89,7 +97,7 @@ async function autoTracks(r){
     const copy = x => ['type', 'num', 'title', 'artist'].map(k => trNorm(x[k])).join('|'), firsts = new Map();
     trOf(r.id).forEach(x => { if (!firsts.has(copy(x))) firsts.set(copy(x), x); });
     const same = trOf(r.id).filter(x => firsts.get(copy(x)) !== x); // exact copies are removed by themselves
-    const wrong = [...new Set([...same, ...p.dup.filter(x => /animethemes\.moe/.test(x.link))])]; // copies, other versions and other anime's tracks that were added by themselves
+    const wrong = [...new Set([...same, ...p.dup.filter(x => /animethemes\.moe/.test(x.link)), ...trExtra(trOf(r.id))])]; // copies, other versions and other anime's tracks that were added by themselves
     if (!p.add.length && !wrong.length) return false;
     await trClear(wrong); await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
   } catch (e) { console.warn('tracks', e); trFail.add(r.id); return false; } // a failed try is repeated on the next visit

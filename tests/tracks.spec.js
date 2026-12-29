@@ -101,3 +101,13 @@ test('a character credit counts as the singer, and a doubtful preview is picked 
   await expect.poll(()=>st.tracks[2][5]).toBe('https://www.deezer.com/track/701');
   await expect(page.locator('[data-dzt]')).toHaveCount(2);
 });
+test('the previews step removes extra versions first and keeps its list folded',async({page})=>{
+  const st=await mockApp(page,{list:[H,row(1,'')],tracks:[['1','ED','4','Singer A','Darling in the Night',''],['1','ED','5','Singer B','Darling in the Night',''],['1','ED','6','Singer C','Darling in the Night','']]});
+  await page.route(/api\.deezer\.com/,r=>{const u=new URL(r.request().url()),cb=u.searchParams.get('callback');
+    r.fulfill({contentType:'text/javascript',body:`${cb}(${JSON.stringify({data:[{id:1,title:'Darling in the Night (Cover)',preview:'https://cdnt-preview.dzcdn.net/z.mp3',artist:{name:'X'},album:{title:'Y'}}]})})`})});
+  await page.goto('/index.html#link');await page.locator('#lgo7').click();
+  await expect(page.locator('#ldzl')).toBeVisible();
+  expect(st.tracks.slice(1).filter(x=>x.length).length).toBe(1);
+  await expect(page.locator('[data-dzpick]')).toHaveCount(0);
+  await page.locator('#ldzl').click();await expect(page.locator('[data-dzpick]')).toHaveCount(1);
+});
