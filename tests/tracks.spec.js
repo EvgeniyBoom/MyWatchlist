@@ -78,15 +78,15 @@ test('a track gets a 30-second preview only when Deezer has the exact same song'
   await expect(page.locator('[data-dzt="900"]')).toHaveCount(1);
   await expect(page.locator('[data-dzt]')).toHaveCount(1); // the cover is not taken
 });
-test('two versions of one song are told apart by artist, and exact copies go',async({page})=>{
+test('only one version of a song is kept, and exact copies go',async({page})=>{
   const L='https://animethemes.moe/anime/title_77/OP2';
   const st=await mockApp(page,{list:[H,row(1,'shiki:77')],tracks:[['1','OP','2','LiSA','My Soul, Your Beats!',L],['1','OP','2','LiSA','My Soul, Your Beats!',L],['1','OP','2','LiSA','My Soul, Your Beats!',L]]});await shiki(page);
   await at(page,{data:{findAnimeByExternalSite:[{slug:'title_77',resources:{nodes:[{site:'MAL',externalId:77}]},animethemes:[
     {type:'OP',sequence:1,slug:'OP1',song:song('My Soul, Your Beats!','lia')},{type:'OP',sequence:2,slug:'OP2',song:song('My Soul, Your Beats!','LiSA')}]}]}});
   await page.goto('/index.html#t-1');
-  await expect(page.locator('.ht .tr')).toHaveCount(2);
+  await expect(page.locator('.ht .tr')).toHaveCount(1);
   const left=st.tracks.slice(1).filter(x=>x.length);
-  expect(left.map(x=>x[1]+x[2]+' '+x[3]).sort()).toEqual(['OP1 lia','OP2 LiSA']);
+  expect(left.length).toBe(1);
 });
 test('a character credit counts as the singer, and a doubtful preview is picked by hand',async({page})=>{
   const st=await mockApp(page,{list:[H,row(1,'')],tracks:[['1','ED','2','Asami Seto','Fukashigi no Karte',''],['1','ED','3','Nao Touyama','Fukashigi no Karte','']]});

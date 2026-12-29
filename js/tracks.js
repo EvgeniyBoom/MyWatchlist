@@ -10,7 +10,7 @@ const trNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\
 const trOf = id => tracks.filter(x => x.tid == id).sort((a, b) => TR_TYPES.indexOf(a.type) - TR_TYPES.indexOf(b.type) || (+a.num || 0) - (+b.num || 0));
 
 /* OP / ED from AnimeThemes (GraphQL: the old JSON API answers 503 to everyone), kept in this browser for a week */
-const atCache = store.get('at2', {}); // at2: with insert songs
+const atCache = store.get('at3', {}); // at3: one version per song
 const AT_Q = 'query($ids:[Int!]){findAnimeByExternalSite(site:MAL,id:$ids){slug resources{nodes{site externalId}} animethemes{type sequence slug song{title{romaji} performances{alias artist{name{main}}}}}}}';
 async function atFetch(ids){ // many anime in one request; one with no themes gets an empty list
   const r = await fetch(AT, {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify({query:AT_Q, variables:{ids}})});
@@ -23,13 +23,14 @@ async function atFetch(ids){ // many anime in one request; one with no themes ge
     const list = got[mal], seen = new Set(list.map(x => x.type + x.num));
     (a.animethemes || []).forEach(t => {
       if (!['OP', 'ED', 'IN'].includes(t.type)) return;
-      const type = t.type === 'IN' ? 'Insert' : t.type, num = t.sequence || 1, key = type + num; if (seen.has(key)) return; seen.add(key); // one per OP 1, ED 2 …: other versions are left out
+      const type = t.type === 'IN' ? 'Insert' : t.type, num = t.sequence || 1, key = type + num, tk = type + '|' + trNorm(t.song && t.song.title && t.song.title.romaji);
+      if (tk.length > type.length + 1 && seen.has(tk)) return; seen.add(tk); // one version of a song: the first singer's if (seen.has(key)) return; seen.add(key); // one per OP 1, ED 2 …: other versions are left out
       const s = t.song || {};
       list.push({type, num, title:(s.title && s.title.romaji) || '', artist:(s.performances || []).map(p => p.alias || (p.artist && p.artist.name && p.artist.name.main)).filter(Boolean).join(', '),
         link:a.slug && t.slug ? `https://animethemes.moe/anime/${a.slug}/${t.slug}` : ''});
     });
   });
-  Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list, slug:slugs[id] || ''}; }); store.set('at2', atCache);
+  Object.entries(got).forEach(([id, list]) => { atCache[id] = {t:Date.now(), list, slug:slugs[id] || ''}; }); store.set('at3', atCache);
   return got;
 }
 const atFresh = mal => { const c = atCache[mal]; return c && Date.now() - c.t < 7 * 864e5; };
@@ -49,6 +50,7 @@ function trPlan(id, list, slug){
   pass((x, a) => T(x) && T(x) === T(a) && A(x) && A(x) === A(a));
   pass((x, a) => +x.num === +a.num && (!T(x) || T(x) === T(a) || artOk(x, a)));
   pass((x, a) => T(x) && T(x) === T(a) && artOk(x, a));
+  pass((x, a) => T(x) && T(x) === T(a)); // another singer's version of the song: becomes the one kept
   for (const a of list) {
     const m = pairs.get(a);
     if (!m) { add.push(a); continue; }
@@ -56,7 +58,8 @@ function trPlan(id, list, slug){
       fix.push({row:m, to:{type:a.type, num:a.num, title:a.title || m.title, artist:a.artist || m.artist, link:m.link || a.link}});
   }
   // the same song written down more than once
-  for (const [a, m] of pairs) mine.filter(x => !used.has(x) && x.type === a.type && ((T(x) === T(m) || T(x) === T(a)) && (A(x) === A(m) || A(x) === A(a) || !A(x)))).forEach(x => { used.add(x); dup.push(x); });
+  // the same song written down more than once, other singers' versions included: one version is kept
+  for (const [a, m] of pairs) mine.filter(x => !used.has(x) && x.type === a.type && T(x) && (T(x) === T(m) || T(x) === T(a))).forEach(x => { used.add(x); dup.push(x); });
   return {fix, add, dup, rest:mine.filter(x => !used.has(x))};
 }
 
@@ -86,7 +89,7 @@ async function autoTracks(r){
     const copy = x => ['type', 'num', 'title', 'artist'].map(k => trNorm(x[k])).join('|'), firsts = new Map();
     trOf(r.id).forEach(x => { if (!firsts.has(copy(x))) firsts.set(copy(x), x); });
     const same = trOf(r.id).filter(x => firsts.get(copy(x)) !== x); // exact copies are removed by themselves
-    const wrong = same.concat(p.dup.filter(x => (/^https:\/\/animethemes\.moe\/anime\/([^/]+)\//.exec(x.link) || [])[1] !== slug && /animethemes\.moe/.test(x.link)));
+    const wrong = [...new Set([...same, ...p.dup.filter(x => /animethemes\.moe/.test(x.link))])]; // copies, other versions and other anime's tracks that were added by themselves
     if (!p.add.length && !wrong.length) return false;
     await trClear(wrong); await trAppend(p.add.map(x => ({tid:r.id, x}))); await loadAll(); return true;
   } catch (e) { console.warn('tracks', e); trFail.add(r.id); return false; } // a failed try is repeated on the next visit
